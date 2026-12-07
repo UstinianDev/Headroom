@@ -6,10 +6,11 @@ interface OverdueListProps {
   dataset: DeviceDataset
   nowMs: number
   selectedId: string | null
+  onSelect: (id: string) => void
 }
 
 /** 逾期清单是行动项，不是统计项——每条都能点回列表 */
-export function OverdueList({ dataset, nowMs, selectedId }: OverdueListProps) {
+export function OverdueList({ dataset, nowMs, selectedId, onSelect }: OverdueListProps) {
   const overdue = toRows(dataset, nowMs)
     .filter((r) => r.viewState === 'overdue')
     .sort((a, b) => b.overdueBy - a.overdueBy)
@@ -33,14 +34,20 @@ export function OverdueList({ dataset, nowMs, selectedId }: OverdueListProps) {
             const record = row.activeRecord
             const days = record ? overdueDays(record, nowMs) : 0
             return (
-              <li
-                key={row.id}
-                className={`flex items-baseline justify-between gap-2 rounded-md px-2 py-1.5 transition-colors duration-120 ${
-                  row.id === selectedId ? 'bg-white/8' : ''
-                }`}
-              >
-                <span className="min-w-0 truncate text-[12px] text-on-dark">{row.name}</span>
-                <span className="tabular shrink-0 text-[12px] text-overdue-on-dark">+{days} 天</span>
+              <li key={row.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelect(row.id)
+                  }}
+                  aria-pressed={row.id === selectedId}
+                  className={`flex w-full items-baseline justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-120 hover:bg-white/6 ${
+                    row.id === selectedId ? 'bg-white/8' : ''
+                  }`}
+                >
+                  <span className="min-w-0 truncate text-[12px] text-on-dark">{row.name}</span>
+                  <span className="tabular shrink-0 text-[12px] text-overdue-on-dark">+{days} 天</span>
+                </button>
               </li>
             )
           })}

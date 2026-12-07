@@ -9,7 +9,7 @@ import { OverdueList } from './OverdueList'
 import { FocusBar } from './FocusBar'
 
 export function Dashboard() {
-  const { phase, dataset, selectedDevice } = useDevices()
+  const { phase, dataset, selectedDevice, select } = useDevices()
   const now = useNow()
   const rows = toRows(dataset, now)
   const focusCategory = selectedDevice?.category ?? null
@@ -30,7 +30,12 @@ export function Dashboard() {
       <StatusDistribution rows={rows} />
       <CategoryBars rows={rows} focusCategory={focusCategory} />
       <TrendChart dataset={dataset} focusCategory={focusCategory} nowMs={now} />
-      <OverdueList dataset={dataset} nowMs={now} selectedId={selectedDevice?.id ?? null} />
+      <OverdueList
+        dataset={dataset}
+        nowMs={now}
+        selectedId={selectedDevice?.id ?? null}
+        onSelect={select}
+      />
     </div>
   )
 }
