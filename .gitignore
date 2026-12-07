@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.tmp_img/
+*.local
+.DS_Store
+.vite/
+coverage/
+
+# 评委直接打开 dist 即可，但构建产物不入库
+
+# 第三方技能副本，非项目源码，不进仓库也不进打包
+.claude/skills/
