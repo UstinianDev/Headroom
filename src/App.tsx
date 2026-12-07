@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { DevicesProvider, useDevices } from '@/store/deviceStore'
 import { ToastProvider } from '@/components/Toast'
@@ -7,6 +7,23 @@ import { DeviceList } from '@/features/device-list/DeviceList'
 import { DeviceDetail } from '@/features/device-detail/DeviceDetail'
 import { Dashboard } from '@/features/dashboard/Dashboard'
 import { readSession, markSession } from '@/store/storage'
+
+/** 与 Tailwind lg 断点对齐：小于 1024 时详情走底部抽屉 */
+function useIsNarrow(): boolean {
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px)')
+    const sync = () => {
+      setNarrow(mq.matches)
+    }
+    sync()
+    mq.addEventListener('change', sync)
+    return () => {
+      mq.removeEventListener('change', sync)
+    }
+  }, [])
+  return narrow
+}
 
 const ENTRANCE_KEY = 'entrance-played'
 
@@ -96,8 +113,27 @@ interface DetailPaneProps {
  * 选中设备时自动上滑，关闭即取消选中。
  */
 function DetailPane({ open, onClose, children }: DetailPaneProps) {
+  const paneRef = useRef<HTMLElement>(null)
+  const isSheet = useIsNarrow()
+
+  // 窄屏抽屉打开时：锁定背景滚动，打开后把焦点移进抽屉，关闭时归还
+  useEffect(() => {
+    if (!isSheet || !open) return
+    const previous = document.activeElement
+    const body = document.body
+    const prevOverflow = body.style.overflow
+    body.style.overflow = 'hidden'
+    paneRef.current?.focus()
+    return () => {
+      body.style.overflow = prevOverflow
+      if (previous instanceof HTMLElement) previous.focus()
+    }
+  }, [isSheet, open])
+
   return (
     <section
+      ref={paneRef}
+      tabIndex={-1}
       role="region"
       aria-label="设备详情"
       className={`min-w-0 flex-1 px-5 py-6 lg:overflow-y-auto lg:px-8 lg:py-8 xl:px-10 ${
