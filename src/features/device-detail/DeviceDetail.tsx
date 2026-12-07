@@ -11,7 +11,7 @@ import { useToast } from '@/components/Toast'
 import { STATUS_LABEL } from '@/data/types'
 import { DeviceForm, type DeviceDraft } from './DeviceForm'
 import { DeviceOverview } from './DeviceOverview'
-import { shouldLeaveEdit } from './editGuard'
+import { shouldLeaveCreate, shouldLeaveEdit } from './editGuard'
 
 interface DeviceDetailProps {
   /** 外部新建请求的序号，变化即切到新建表单 */
@@ -41,7 +41,9 @@ export function DeviceDetail({ createNonce, onCreate }: DeviceDetailProps) {
   /** 记住「正在编辑谁」，防止编辑中切换选中设备后把改动写到另一台设备上 */
   const [editingId, setEditingId] = useState<string | null>(null)
 
-  // 顶栏点「新建设备」时序号变化，这里跟随切换到表单
+  // 顶栏点「新建设备」时序号变化，这里跟随切换到表单。
+  // 同一轮渲染里若紧接着因「选中设备」而关闭表单，两者会互相打架，
+  // 所以先处理新建请求，再让关闭规则决定最终状态。
   if (createNonce !== seenNonce) {
     setSeenNonce(createNonce)
     if (createNonce > 0) setMode('create')
@@ -51,6 +53,13 @@ export function DeviceDetail({ createNonce, onCreate }: DeviceDetailProps) {
   if (shouldLeaveEdit(mode, editingId, selectedId)) {
     setMode('view')
     setEditingId(null)
+  }
+
+  // 新建表单期间选中了某台设备 → 让位给它，关闭新建表单。
+  // 关闭时把 seenNonce 清到一个「未来不会自动匹配」的值没有意义，
+  // 关键是下次顶栏点击 nonce 自增，仍会与 seenNonce 不同，从而重新打开。
+  if (mode === 'create' && selectedId !== null && shouldLeaveCreate(mode)) {
+    setMode('view')
   }
 
   const device: Device | null = selectedDevice

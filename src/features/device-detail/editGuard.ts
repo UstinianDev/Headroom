@@ -11,3 +11,11 @@ export function shouldLeaveEdit(
 ): boolean {
   return mode === 'edit' && editingId !== null && editingId !== selectedId
 }
+
+/**
+ * 新建表单不属于任何设备。用户去点了别的设备，说明他想看那台，
+ * 此时继续停在空表单上是「点了没反应」。
+ */
+export function shouldLeaveCreate(mode: DetailMode): boolean {
+  return mode === 'create'
+}

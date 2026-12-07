@@ -63,8 +63,11 @@ function Workspace() {
   }, [selectedId, select])
 
   const requestCreate = useCallback(() => {
+    // 新建请求同时清除选中：否则「选中设备时关闭新建表单」的规则
+    // 会在同一轮渲染里把刚打开的表单关掉
+    select(null)
     setCreateNonce((n) => n + 1)
-  }, [])
+  }, [select])
 
   return (
     <div className="flex min-h-dvh flex-col">
