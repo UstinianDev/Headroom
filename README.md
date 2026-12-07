@@ -5,7 +5,7 @@
 > 参赛作品 · 信息技术学院「数智赋能，资源互通」前端交互页面设计大赛
 > 项目名为工作名，交付前可替换。
 
-<!-- 首图：工作台静帧 + 联动动图，用 stageshow 产出后放 docs/assets/，见 docs/TODO.md 阶段 10 -->
+![Headroom 工作台：选中 Meta Quest 3 后，详情面板切换、看板收窄到 VR 头显](docs/assets/hero.png)
 
 ## 项目简介
 

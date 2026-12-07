@@ -21,7 +21,7 @@ type Action =
   | { type: 'load:error'; message: string }
   | { type: 'select'; id: string | null }
   | { type: 'mutate:start' }
-  | { type: 'mutate:success'; dataset: DeviceDataset }
+  | { type: 'mutate:success'; dataset: DeviceDataset; select: string | null | undefined }
   | { type: 'mutate:error'; message: string }
   | { type: 'error:clear' }
 
@@ -50,17 +50,25 @@ function reducer(state: State, action: Action): State {
     const exists = action.id === null || state.dataset.devices.some((d) => d.id === action.id)
     return { ...state, selectedId: exists ? action.id : null }
   }
+  return reduceMutate(state, action)
+}
+
+function reduceMutate(
+  state: State,
+  action: Extract<Action, { type: 'mutate:start' | 'mutate:success' | 'mutate:error' }>,
+): State {
   if (action.type === 'mutate:start') return { ...state, pendingMutation: true }
   if (action.type === 'mutate:error') {
     return { ...state, pendingMutation: false, errorMessage: action.message }
   }
-  // mutate:success —— 用新数据集判断选中项是否还在，删除后不该继续展示已删设备
-  const stillExists = action.dataset.devices.some((d) => d.id === state.selectedId)
+  // 新建时可指定新选中项；其余场景只在原选中项仍存在时保留
+  const target = action.select === undefined ? state.selectedId : action.select
+  const stillExists = target !== null && action.dataset.devices.some((d) => d.id === target)
   return {
     ...state,
     pendingMutation: false,
     dataset: action.dataset,
-    selectedId: stillExists ? state.selectedId : null,
+    selectedId: stillExists ? target : null,
   }
 }
 
@@ -100,11 +108,11 @@ export function DevicesProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const commit = useCallback(
-    async (next: DeviceDataset): Promise<boolean> => {
+    async (next: DeviceDataset, select?: string | null): Promise<boolean> => {
       dispatch({ type: 'mutate:start' })
       try {
         const saved = await repository.persist(next)
-        dispatch({ type: 'mutate:success', dataset: saved })
+        dispatch({ type: 'mutate:success', dataset: saved, select })  // select 为 undefined 表示保留原选中
         return true
       } catch {
         dispatch({ type: 'mutate:error', message: '保存没成功，改动已还原' })
@@ -127,7 +135,8 @@ export function DevicesProvider({ children }: { children: ReactNode }) {
         borrowCount: 0,
         lastBorrowedAt: null,
       }
-      return commit({ ...state.dataset, devices: [...state.dataset.devices, device] })
+      // 新建后直接选中它：用户刚填完，下一步一定是在详情里核对
+      return commit({ ...state.dataset, devices: [...state.dataset.devices, device] }, device.id)
     },
     [commit, state.dataset],
   )

@@ -44,7 +44,7 @@ npm run typecheck && npm run lint && npm run build
 ├── docs/
 │   ├── PRD.md                   产品需求文档
 │   ├── TODO.md                  进度与验收清单
-│   └── assets/                  文档配图（stageshow 产出）
+│   └── assets/                  文档配图（真实界面截图）
 ├── .claude/
 │   ├── AGENTS.md                设计规则 + Loop Engineering
 │   └── CLAUDE.md                本文件
