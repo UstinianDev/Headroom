@@ -88,18 +88,20 @@ export function DeviceOverview({
         <div className="mt-2.5 flex gap-2">
           {STATUS_CHOICES.map((opt) => {
             const current = device.status === opt.value
+            // 当前状态用 aria-current 而不是 disabled：disabled 会把焦点踢出 Tab 序列
             return (
               <button
                 key={opt.value}
                 type="button"
-                disabled={pending || current}
-                aria-pressed={current}
+                aria-current={current ? 'true' : undefined}
+                aria-disabled={current || pending}
                 onClick={() => {
+                  if (current || pending) return
                   onStatus(opt.value)
                 }}
-                className={`rounded-md border px-3 py-1.5 text-[12px] font-medium transition-colors duration-120 disabled:cursor-not-allowed ${
+                className={`rounded-md border px-3 py-1.5 text-[12px] font-medium transition-colors duration-120 ${
                   current
-                    ? 'border-primary/35 bg-primary-soft text-ink'
+                    ? 'cursor-default border-primary/35 bg-primary-soft text-ink'
                     : 'border-hairline text-muted hover:bg-surface-card hover:text-ink'
                 }`}
               >
