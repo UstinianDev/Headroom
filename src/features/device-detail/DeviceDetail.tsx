@@ -11,6 +11,7 @@ import { useToast } from '@/components/Toast'
 import { STATUS_LABEL } from '@/data/types'
 import { DeviceForm, type DeviceDraft } from './DeviceForm'
 import { DeviceOverview } from './DeviceOverview'
+import { shouldLeaveEdit } from './editGuard'
 
 interface DeviceDetailProps {
   /** 外部新建请求的序号，变化即切到新建表单 */
@@ -37,11 +38,19 @@ export function DeviceDetail({ createNonce, onCreate }: DeviceDetailProps) {
   const [mode, setMode] = useState<'view' | 'edit' | 'create'>('view')
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [seenNonce, setSeenNonce] = useState(createNonce)
+  /** 记住「正在编辑谁」，防止编辑中切换选中设备后把改动写到另一台设备上 */
+  const [editingId, setEditingId] = useState<string | null>(null)
 
   // 顶栏点「新建设备」时序号变化，这里跟随切换到表单
   if (createNonce !== seenNonce) {
     setSeenNonce(createNonce)
     if (createNonce > 0) setMode('create')
+  }
+
+  // 编辑中换了选中设备（或取消选中）→ 退出编辑，丢弃未保存的表单
+  if (shouldLeaveEdit(mode, editingId, selectedId)) {
+    setMode('view')
+    setEditingId(null)
   }
 
   const device: Device | null = selectedDevice
@@ -59,6 +68,7 @@ export function DeviceDetail({ createNonce, onCreate }: DeviceDetailProps) {
     const ok = await updateDevice(device.id, draft)
     if (ok) {
       setMode('view')
+      setEditingId(null)
       toast.success(`已保存 ${device.code}`)
     }
   }
@@ -118,6 +128,7 @@ export function DeviceDetail({ createNonce, onCreate }: DeviceDetailProps) {
             }}
             onCancel={() => {
               setMode('view')
+              setEditingId(null)
             }}
           />
         }
@@ -137,6 +148,7 @@ export function DeviceDetail({ createNonce, onCreate }: DeviceDetailProps) {
         nowMs={now}
         pending={pendingMutation}
         onEdit={() => {
+          setEditingId(device.id)
           setMode('edit')
         }}
         onDelete={() => {
