@@ -65,9 +65,14 @@ function Workspace() {
           <DeviceList playEntrance={PLAY_ENTRANCE} />
         </aside>
 
-        <section className="min-w-0 flex-1 overflow-y-auto px-5 py-6 lg:px-8 lg:py-8 xl:px-10">
+        <DetailPane
+          open={selectedId !== null}
+          onClose={() => {
+            select(null)
+          }}
+        >
           <DeviceDetail createNonce={createNonce} onCreate={requestCreate} />
-        </section>
+        </DetailPane>
 
         {/* 1280 以下折叠为底部抽屉，不硬塞第三栏 */}
         <aside className="hidden w-[320px] shrink-0 overflow-y-auto bg-dark px-5 py-6 xl:block">
@@ -77,6 +82,44 @@ function Workspace() {
         <MobileDashboard />
       </main>
     </div>
+  )
+}
+
+interface DetailPaneProps {
+  open: boolean
+  onClose: () => void
+  children: React.ReactNode
+}
+
+/**
+ * ≥1024 是常驻详情区；以下变成底部抽屉（最高 85dvh），
+ * 选中设备时自动上滑，关闭即取消选中。
+ */
+function DetailPane({ open, onClose, children }: DetailPaneProps) {
+  return (
+    <section
+      role="region"
+      aria-label="设备详情"
+      className={`min-w-0 flex-1 px-5 py-6 lg:overflow-y-auto lg:px-8 lg:py-8 xl:px-10 ${
+        // 窄屏：未选中时不出抽屉；选中时固定在视口底部
+        open
+          ? 'fixed inset-x-0 bottom-0 z-30 max-h-[85dvh] overflow-y-auto rounded-t-xl border-t border-hairline bg-canvas shadow-[0_-8px_24px_rgba(20,20,19,0.12)] lg:static lg:z-auto lg:max-h-none lg:rounded-none lg:border-t-0 lg:bg-transparent lg:shadow-none'
+          : 'hidden lg:block'
+      }`}
+    >
+      <div className="mb-3 flex items-center justify-between lg:hidden">
+        <span className="text-[12px] font-medium text-muted">设备详情</span>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded-md px-2 py-1 text-[12px] text-muted transition-colors duration-120 hover:bg-surface-card hover:text-ink"
+        >
+          关闭
+        </button>
+      </div>
+      {/* 底部留出悬浮「看板」按钮的高度，避免遮挡最后一行文案 */}
+      <div className="lg:pb-0 pb-16">{children}</div>
+    </section>
   )
 }
 
