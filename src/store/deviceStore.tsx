@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer 
 import type { ReactNode } from 'react'
 import type { BorrowRecord, Device, DeviceDataset } from '@/data/types'
 import { buildSeed } from '@/data/seed'
-import { clearDataset, repository, setLatency, PROD_LATENCY } from './repository'
+import { clearDataset, repository } from './repository'
 import { loadDataset } from './repository'
 
 export type LoadPhase = 'loading' | 'ready' | 'error'
@@ -23,6 +23,7 @@ type Action =
   | { type: 'mutate:start' }
   | { type: 'mutate:success'; dataset: DeviceDataset }
   | { type: 'mutate:error'; message: string }
+  | { type: 'error:clear' }
 
 const EMPTY: DeviceDataset = { devices: [], records: [] }
 
@@ -35,33 +36,31 @@ const INITIAL: State = {
 }
 
 function reducer(state: State, action: Action): State {
-  switch (action.type) {
-    case 'load:start':
-      return { ...state, phase: 'loading', errorMessage: null }
-    case 'load:success':
-      return { ...state, phase: 'ready', dataset: action.dataset, errorMessage: null }
-    case 'load:error':
-      return { ...state, phase: 'error', errorMessage: action.message }
-    case 'select': {
-      if (state.selectedId === action.id) return state
-      // 删除或筛选后重新选中时，详情面板不应展示不存在的设备
-      const stillExists =
-        action.id === null || state.dataset.devices.some((d) => d.id === action.id)
-      return { ...state, selectedId: stillExists ? action.id : null }
-    }
-    case 'mutate:start':
-      return { ...state, pendingMutation: true }
-    case 'mutate:success': {
-      const stillExists = state.dataset.devices.some((d) => d.id === state.selectedId)
-      return {
-        ...state,
-        pendingMutation: false,
-        dataset: action.dataset,
-        selectedId: stillExists ? state.selectedId : null,
-      }
-    }
-    case 'mutate:error':
-      return { ...state, pendingMutation: false, errorMessage: action.message }
+  if (action.type === 'load:start') return { ...state, phase: 'loading', errorMessage: null }
+  if (action.type === 'load:success') {
+    return { ...state, phase: 'ready', dataset: action.dataset, errorMessage: null }
+  }
+  if (action.type === 'load:error') {
+    return { ...state, phase: 'error', errorMessage: action.message }
+  }
+  if (action.type === 'error:clear') return { ...state, errorMessage: null }
+  if (action.type === 'select') {
+    if (state.selectedId === action.id) return state
+    // 选中不存在的设备时回落到空选，详情面板不展示幽灵数据
+    const exists = action.id === null || state.dataset.devices.some((d) => d.id === action.id)
+    return { ...state, selectedId: exists ? action.id : null }
+  }
+  if (action.type === 'mutate:start') return { ...state, pendingMutation: true }
+  if (action.type === 'mutate:error') {
+    return { ...state, pendingMutation: false, errorMessage: action.message }
+  }
+  // mutate:success —— 用新数据集判断选中项是否还在，删除后不该继续展示已删设备
+  const stillExists = action.dataset.devices.some((d) => d.id === state.selectedId)
+  return {
+    ...state,
+    pendingMutation: false,
+    dataset: action.dataset,
+    selectedId: stillExists ? state.selectedId : null,
   }
 }
 
@@ -162,9 +161,8 @@ export function DevicesProvider({ children }: { children: ReactNode }) {
   }, [commit])
 
   const dismissError = useCallback(() => {
-    dispatch({ type: 'load:start' })
-    dispatch({ type: 'load:success', dataset: state.dataset })
-  }, [state.dataset])
+    dispatch({ type: 'error:clear' })
+  }, [])
 
   const recordsOf = useCallback(
     (deviceId: string) =>
@@ -221,8 +219,4 @@ export function useDevices(): DevicesApi {
   const ctx = useContext(DevicesContext)
   if (!ctx) throw new Error('useDevices 必须在 DevicesProvider 内使用')
   return ctx
-}
-
-export function useResetLatencyForTests(): void {
-  setLatency(PROD_LATENCY)
 }

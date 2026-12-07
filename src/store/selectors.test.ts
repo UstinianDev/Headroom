@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildSeed } from '@/data/seed'
-import type { DeviceDataset } from '@/data/types'
+import type { BorrowRecord, Device, DeviceDataset } from '@/data/types'
 import {
   applyFilters,
   categoryBuckets,
@@ -67,8 +67,8 @@ describe('deriveViewState', () => {
       ],
     }
     // dueAt 当天 00:00 已过 → 记 1 天；边界按毫秒比较，不是按日历日
-    expect(overdueDays(ds.records[0]!, NOW)).toBe(0)
-    expect(deriveViewState(ds.devices[0]!, ds.records, NOW)).toBe('overdue')
+    expect(overdueDays(ds.records[0] as BorrowRecord, NOW)).toBe(0)
+    expect(deriveViewState(ds.devices[0] as Device, ds.records, NOW)).toBe('overdue')
   })
 })
 
@@ -104,7 +104,7 @@ describe('applyFilters', () => {
     const rows = toRows(fixture(), NOW)
     const sorted = applyFilters(rows, { ...EMPTY_FILTER, sort: 'price' })
     for (let i = 1; i < sorted.length; i += 1) {
-      expect(sorted[i - 1]!.price).toBeGreaterThanOrEqual(sorted[i]!.price)
+      expect(sorted[i - 1]?.price ?? 0).toBeGreaterThanOrEqual(sorted[i]?.price ?? 0)
     }
   })
 })
@@ -121,7 +121,7 @@ describe('stateBuckets / categoryBuckets', () => {
     const buckets = categoryBuckets(rows)
     expect(buckets.reduce((s, b) => s + b.count, 0)).toBe(rows.length)
     for (let i = 1; i < buckets.length; i += 1) {
-      expect(buckets[i - 1]!.count).toBeGreaterThanOrEqual(buckets[i]!.count)
+      expect(buckets[i - 1]?.count ?? 0).toBeGreaterThanOrEqual(buckets[i]?.count ?? 0)
     }
   })
 

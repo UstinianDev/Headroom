@@ -3,7 +3,17 @@ import tseslint from 'typescript-eslint'
 import reactHooks from 'eslint-plugin-react-hooks'
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', '.claude', '.tmp_img'] },
+  {
+    ignores: [
+      'dist',
+      'node_modules',
+      '.claude',
+      '.tmp_img',
+      'eslint.config.js',
+      'scripts/**/*.mjs',
+      '*.config.ts',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
   {

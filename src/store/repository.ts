@@ -6,23 +6,8 @@ const KEY = 'devices:v1'
 const LATENCY_MIN = 240
 const LATENCY_MAX = 480
 
-export interface LatencyConfig {
-  min: number
-  max: number
-}
-
-export const PROD_LATENCY: LatencyConfig = { min: LATENCY_MIN, max: LATENCY_MAX }
-export const NO_LATENCY: LatencyConfig = { min: 0, max: 0 }
-
-let latency: LatencyConfig = PROD_LATENCY
-
-export function setLatency(next: LatencyConfig): void {
-  latency = next
-}
-
 function wait(): Promise<void> {
-  if (latency.max === 0) return Promise.resolve()
-  const ms = latency.min + Math.random() * (latency.max - latency.min)
+  const ms = LATENCY_MIN + Math.random() * (LATENCY_MAX - LATENCY_MIN)
   return new Promise((resolve) => {
     setTimeout(resolve, ms)
   })

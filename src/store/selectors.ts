@@ -5,7 +5,7 @@ import type {
   DeviceDataset,
   DeviceViewState,
 } from '@/data/types'
-import { CATEGORIES, DEPTS } from '@/data/types'
+import { CATEGORIES } from '@/data/types'
 
 const DAY = 86_400_000
 
@@ -150,20 +150,4 @@ export function trend7d(
     points.push({ day, count })
   }
   return points
-}
-
-export interface DeptBucket {
-  dept: string
-  count: number
-}
-
-export function deptBuckets(records: readonly BorrowRecord[]): DeptBucket[] {
-  return DEPTS.map((dept) => ({
-    dept,
-    count: records.filter((r) => r.dept === dept).length,
-  })).sort((a, b) => b.count - a.count)
-}
-
-export function idleValue(rows: readonly DeviceRow[]): number {
-  return rows.filter((r) => r.viewState === 'available').reduce((sum, r) => sum + r.price, 0)
 }
