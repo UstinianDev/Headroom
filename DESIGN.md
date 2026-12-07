@@ -44,7 +44,7 @@ derived_from: 全局 ~/.claude/DESIGN.md（Claude 品牌系统），仅保留本
 | `--color-ink` | `#141413` | 标题与主文字 |
 | `--color-body` | `#3d3d3a` | 正文 |
 | `--color-muted` | `#6c6a64` | 次要标签 |
-| `--color-muted-soft` | `#8e8b82` | 说明文字、时间戳 |
+| `--color-muted-soft` | `#726f67` | 说明文字、时间戳 |
 | `--color-on-dark` | `#faf9f5` | 深色区主文字 |
 | `--color-on-dark-soft` | `#a09d96` | 深色区次要文字 |
 
@@ -52,13 +52,15 @@ derived_from: 全局 ~/.claude/DESIGN.md（Claude 品牌系统），仅保留本
 
 | Token | 值 | 用途 |
 |---|---|---|
-| `--color-primary` | `#cc785c` | 主操作、当前选中、聚焦 |
+| `--color-primary` | `#cc785c` | 品牌强调、选中态、图表序列、聚焦 |
+| `--color-primary-strong` | `#ab5c43` | 主按钮底色（白字 4.83:1，小字达标） |
 | `--color-primary-active` | `#a9583e` | 按下 |
 | `--color-primary-soft` | `#f2e4dc` | 选中背景、徽标底 |
 | `--color-available` | `#5db872` | 可借 |
 | `--color-in-use` | `#5db8a6` | 使用中 |
 | `--color-maintenance` | `#d4a017` | 维修中 |
-| `--color-overdue` | `#c64545` | 逾期 |
+| `--color-overdue` | `#c64545` | 逾期（浅色区） |
+| `--color-overdue-on-dark` | `#e06b6b` | 逾期（深色区，5.53:1） |
 | `--color-error` | `#c64545` | 校验错误 |
 | `--color-success` | `#5db872` | 操作成功 |
 

@@ -40,7 +40,7 @@ export function OverdueList({ dataset, nowMs, selectedId }: OverdueListProps) {
                 }`}
               >
                 <span className="min-w-0 truncate text-[12px] text-on-dark">{row.name}</span>
-                <span className="tabular shrink-0 text-[12px] text-error">+{days} 天</span>
+                <span className="tabular shrink-0 text-[12px] text-overdue-on-dark">+{days} 天</span>
               </li>
             )
           })}

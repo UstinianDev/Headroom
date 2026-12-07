@@ -13,17 +13,19 @@
   --color-ink: #141413;
   --color-body: #3d3d3a;
   --color-muted: #6c6a64;
-  --color-muted-soft: #8e8b82;
+  --color-muted-soft: #726f67;
   --color-on-dark: #faf9f5;
   --color-on-dark-soft: #a09d96;
 
   --color-primary: #cc785c;
+  --color-primary-strong: #ab5c43;
   --color-primary-active: #a9583e;
   --color-primary-soft: #f2e4dc;
   --color-available: #5db872;
   --color-in-use: #5db8a6;
   --color-maintenance: #d4a017;
   --color-overdue: #c64545;
+  --color-overdue-on-dark: #e06b6b;
   --color-error: #c64545;
   --color-success: #5db872;
 
