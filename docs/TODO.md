@@ -120,7 +120,8 @@
 
 - [x] `README.md` 首图：真实运行界面截图，`docs/assets/hero.png`
 - [ ] 录制 ≤3 分钟演示视频（脚本见 PRD §14.2）—— **由作者真机录屏**
-- [x] 打包源码压缩包（`git archive`，74 文件 / 700K，已从零验证 `npm install && npm run build` 通过）
+- [x] README 首图与空状态截图：`docs/assets/hero.png`、`docs/assets/empty-state.png`
+- [x] 打包源码压缩包（`git archive`，85 文件 / 1.4M，已从零验证 `npm install && npm run build` 通过）
 - [x] 对比度自查：全页扫描无低于 4.5:1 的文字（浅色与深色区分别达标）
 - [x] 全键盘：列表上下键、Esc 取消、状态按钮 Tab 序列连续
 
@@ -141,4 +142,4 @@
 | ~~预览时有一个 404（favicon）~~ | 已补 `public/favicon.png` | 已解决 |
 | `<1024` 单列下详情位于列表下方 | 需要滚动，移动端可接受 | 设计取舍 |
 | 演示视频与报名表未提交 | 硬性提交物，截止 12-09 23:59 | 待作者处理 |
-| ~~本地 commit 未推送~~ | `github.com:443` 曾短暂阻断，与代码无关 | 已解决，全部推送 |
+| 本地 2 个 commit 未推送 | `github.com:443` 持续阻断（`api.github.com` 可达），非代码问题 | 网络恢复后 `git push` |
