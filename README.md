@@ -7,9 +7,9 @@
 
 ![Headroom 工作台：选中 Meta Quest 3 后，详情面板切换、看板收窄到 VR 头显](docs/assets/hero.png)
 
-没选中设备时，主界面是一条对角星带，按时段跟你打招呼。
+没选中设备时，主界面是一片等距墨点星域，按时段跟你打招呼；点任意位置会荡开一圈涟漪。
 
-![空状态：对角星带与时段问候](docs/assets/empty-state.png)
+![空状态：等距星域与时段问候](docs/assets/empty-state.png)
 
 ## 项目简介
 
@@ -19,85 +19,120 @@
 
 ## 技术栈
 
-| 层 | 选型 | 理由 |
+| 层 | 选型 | 说明 |
 |---|---|---|
-| 框架 | React 19 + TypeScript | 动效生态最厚，组件可全自研 |
-| 构建 | Vite 7 | 产出纯静态包，评审可直接打开 |
-| 样式 | Tailwind CSS v4 + CSS 变量 | token 落在 CSS 变量上，与 `DESIGN.md` 一一对应 |
-| 动效 | Motion | 唯一授权时刻 + 状态过渡 |
-| 图表 | 自研 SVG | 避开通用图表库的默认外观 |
-| 表格 | 自研 | 28 条数据不需要 TanStack Table |
+| 框架 | React 19.3 + TypeScript 5.9 | 函数组件 + hooks，`strict` 全开 |
+| 构建 | Vite 8.4 | `base: './'`，产物可直接双击打开 |
+| 样式 | Tailwind CSS 4.3 + CSS 变量 | token 落在 `@theme` 变量上，与 `DESIGN.md` 一一对应 |
+| 字体 | Inter + Cormorant Garamond | `@fontsource` 自托管，无外链 CDN |
 | 图标 | Lucide | 统一描边，无 emoji |
+| 图表 | 自研 SVG | 避开通用图表库的默认外观 |
+| 空状态星域 | Canvas 2D | 逐帧绘制涟漪，见 `src/components/Constellation.tsx` |
+| 测试 | Vitest 5.1 | 6 个测试文件、46 条用例 |
 
-不引入任何组件库。全部交互组件自研，以保证七态完备且外观不落默认样式。
+不引入组件库与动画库。交互组件与动效全部自研。
 
 ## 目录结构
 
 ```
 .
 ├── README.md              本文件
-├── DESIGN.md              项目视觉系统（token 与组件规格）
+├── DESIGN.md              视觉系统：token、组件规格、禁止项
+├── GLOSSARY.md            项目术语表
 ├── docs/
-│   ├── PRD.md             产品需求文档
-│   └── TODO.md            进度与验收清单
+│   ├── README.md          文档索引（从这里进入）
+│   ├── PRD.md             产品需求、数据模型、验收标准
+│   ├── TODO.md            已完成 / 正在做 / 待开发 / 已知问题
+│   ├── architecture/
+│   │   └── MAP.md         代码地图：每个文件有什么、谁调它
+│   └── assets/            文档配图
 ├── .claude/
-│   ├── AGENTS.md          AI 协作规则（含设计规则与 Loop Engineering）
+│   ├── AGENTS.md          设计规则 + Loop Engineering
 │   └── CLAUDE.md          命令、目录、代码规范
-├── src/
-│   ├── data/              种子数据与类型
-│   ├── store/             状态管理与 Mock 仓储
-│   ├── components/        通用组件（按钮、输入、Toast、抽屉…）
-│   └── features/
-│       ├── device-list/   模块 1
-│       ├── device-detail/ 模块 2
-│       └── dashboard/     模块 3
-└── package.json
+├── public/
+│   └── favicon.png
+├── scripts/
+│   └── check-design-tokens.mjs   颜色纪律门禁
+└── src/
+    ├── App.tsx            三区布局、响应式、顶栏、移动端抽屉
+    ├── main.tsx           入口
+    ├── data/              types.ts（类型与中文标签）、seed.ts（种子数据）
+    ├── store/             deviceStore、repository、selectors、selection、storage
+    ├── lib/               clock（共享时钟）、format（格式化）、greeting（时段问候）
+    ├── components/        通用组件 + Constellation 星域 + SheetHandle 抽屉抓手
+    ├── features/
+    │   ├── device-list/   模块 1：列表、筛选、拖拽
+    │   ├── device-detail/ 模块 2：详情、表单、校验
+    │   └── dashboard/     模块 3：状态分布、分类占用、趋势、逾期
+    └── styles/            tokens.css、global.css
 ```
+
+逐文件的职责与调用关系见 [`docs/architecture/MAP.md`](docs/architecture/MAP.md)。
 
 ## 如何运行
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # 默认 http://localhost:5173，端口被占用时以终端打印为准
 ```
 
 构建与预览：
 
 ```bash
-npm run build      # 产出 dist/
+npm run build      # 先 tsc --noEmit，再产出 dist/
 npm run preview    # 本地预览构建结果
 ```
 
 质量门禁（提交前必须全绿）：
 
 ```bash
+npm run gate       # typecheck → lint → 颜色纪律 → test → build
+```
+
+单项：
+
+```bash
 npm run typecheck  # tsc --noEmit
 npm run lint       # eslint
-npm run build      # 构建必须通过
+npm run test       # vitest run
 ```
 
 ### 评审直接查看
 
-不装依赖也可以：解压后打开 `dist/index.html` 即可使用全部功能。数据存在浏览器 `localStorage`，换浏览器或清缓存会回到种子数据。
+不装依赖也可以：解压后双击 `dist/index.html` 即可使用全部功能。数据存在浏览器 `localStorage`，换浏览器或清缓存会回到种子数据。
 
 ## 功能
 
-- **设备列表**：28 台设备，按类别/状态筛选、关键词搜索、四种排序
+- **设备列表**：28 台设备，类别多选 / 状态单选 / 关键词搜索 / 四种排序
 - **详情面板**：完整字段、借用时间线、状态变更、编辑、删除、新建
 - **统计看板**：状态分布、分类占用、7 日借出趋势、逾期清单
-- **跨模块联动**：选中设备 → 列表高亮 + 详情切换 + 看板聚焦该类别
-- **完整状态**：骨架屏加载、三类空状态教学、成功与失败反馈
-- **响应式**：1280 / 1024 / 768 三档结构性塌缩，移动端底部抽屉
+- **跨模块联动**：选中设备 → 列表选中态 + 详情切换 + 看板聚焦该类别；看板逾期条目可反向选中设备
+- **拖拽到详情**：按住设备行超过 8px 进入拖拽，拖到主界面释放即选中
+- **完整状态**：骨架屏加载、教学式空状态、成功与失败 Toast、内联校验
+- **响应式**：≥1280 三栏 / 1024–1279 两栏 + 看板抽屉 / <1024 单列，详情为底部抽屉
+
+## 交互细节
+
+几个不那么显眼但影响手感的地方：
+
+- **再点一次取消**：点已选中的设备会取消选中，主界面回到空状态
+- **按住翘起**：按住设备行时左侧抬起（以右边为支点旋转 1.6°），松手复位
+- **抽屉抓手**：移动端详情与看板的顶部滑动条可拖动，面板跟随手指下移，松手过 96px 才关闭
+- **星域涟漪**：空状态点任意位置，三道同心圆从落点扩散，扫过的点临时提亮
 
 ## 数据说明
 
 全部数据为 Mock，写在 `src/data/seed.ts`，首次访问写入 `localStorage`（键名 `headroom:devices:v1`）。日期以相对今天的天数偏移生成，任何时候打开都像刚刚发生过。
 
-顶栏溢出菜单里有「重置演示数据」，用于演示前恢复初始状态。
+顶栏有「重置演示数据」，用于演示前恢复初始状态。
+
+**逾期是派生值**，不落库：由未归还记录的 `dueAt` 与当前时刻算出，避免状态跨天时静默失真。见 `src/store/selectors.ts` 的 `deriveViewState`。
 
 ## 设计
 
 视觉系统见 [`DESIGN.md`](DESIGN.md)：暖奶油画布 `#faf9f5`、珊瑚强调 `#cc785c`、深色看板栏 `#181715`。衬线只用于页面级标题，UI 标签与数据一律无衬线 + `tabular-nums`。
+
+正文与说明文字的对比度全页扫描无低于 4.5:1。
 
 ## 已知边界
 
@@ -105,6 +140,19 @@ npm run build      # 构建必须通过
 - 不做借用审批流，状态由管理员直接改
 - 不做虚拟列表，28 条数据量下不需要
 - 仅保证 Chrome / Edge 最新版
+- 演示视频与报名表由作者另行提交
+
+## 文档导航
+
+| 想看什么 | 去哪里 |
+|---|---|
+| 需求、数据模型、验收标准 | [`docs/PRD.md`](docs/PRD.md) |
+| 某个功能做完没有 | [`docs/TODO.md`](docs/TODO.md) |
+| 某个文件是干什么的 | [`docs/architecture/MAP.md`](docs/architecture/MAP.md) |
+| 颜色、字体、组件规格 | [`DESIGN.md`](DESIGN.md) |
+| 名词对应哪个类型 | [`GLOSSARY.md`](GLOSSARY.md) |
+| AI 协作与开发流程 | [`.claude/AGENTS.md`](.claude/AGENTS.md) |
+| 命令与代码规范 | [`.claude/CLAUDE.md`](.claude/CLAUDE.md) |
 
 ## 许可
 

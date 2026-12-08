@@ -40,8 +40,9 @@
 | `src/components/EmptyState.tsx` | 教学式空状态，含动作按钮 | 列表、详情 |
 | `src/components/Toast.tsx` | `ToastProvider` + `useToast`，180ms 进出，3s 消失 | 详情、顶栏 |
 | `src/components/ConfirmDialog.tsx` | 原生 `<dialog>` 二次确认，Esc 触发 onCancel | 详情 |
-| `src/components/Constellation.tsx` | 空状态对角星带，固定种子、点击呼吸 | `EmptyState` |
-| `src/components/SheetHandle.tsx` | 抽屉顶部抓手条，下滑关闭；`onDark` 切浅色 | `App` 详情与看板抽屉 |
+| `src/components/Constellation.tsx` | 空状态星域：Canvas 等距墨点 + 点击涟漪 | `EmptyState` |
+| `src/components/constellation.test.ts` | 深度方向与半径筛选的契约（7 条） | `npm test` |
+| `src/components/SheetHandle.tsx` | 抽屉抓手：拖拽跟随手指，过阈值关闭；`onDark` 切浅色 | `App` 详情与看板抽屉 |
 
 ## 功能模块
 

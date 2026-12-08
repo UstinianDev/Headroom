@@ -16,11 +16,12 @@
 
 ```bash
 npm install          # 安装依赖
-npm run dev          # 开发服务器，http://localhost:5173
-npm run build        # 产出 dist/
+npm run dev          # 开发服务器，默认 5173，被占用时以终端打印为准
+npm run build        # 先 tsc --noEmit，再产出 dist/
 npm run preview      # 预览构建结果
 npm run typecheck    # tsc --noEmit
 npm run lint         # eslint
+npm run test         # vitest run
 ```
 
 ### 质量门禁
@@ -28,10 +29,11 @@ npm run lint         # eslint
 提交前必须全绿，缺一不可：
 
 ```bash
-npm run typecheck && npm run lint && npm run build
+npm run gate       # typecheck → lint → 颜色纪律 → test → build
 ```
 
-任一失败即停止，不得跳过。详见 `.claude/AGENTS.md` §3.2。
+颜色纪律由 `scripts/check-design-tokens.mjs` 执行：源码里的十六进制必须来自 `DESIGN.md` 已登记的值。
+任一环节失败即停止，不得跳过。详见 `.claude/AGENTS.md` §3.2。
 
 ---
 
@@ -146,6 +148,8 @@ npm run typecheck && npm run lint && npm run build
 | [`docs/PRD.md`](../docs/PRD.md) | 需求 · 数据模型 · 交互规格 · 验收标准 · 范围外 |
 | [`docs/TODO.md`](../docs/TODO.md) | 已完成 / 正在做 / 待开发 / 已知问题 |
 | [`DESIGN.md`](../DESIGN.md) | 视觉 token · 组件规格 · 禁止项 |
-| [`README.md`](../README.md) | 项目简介 · 技术栈 · 运行命令 |
+| [`README.md`](../README.md) | 项目简介 · 技术栈 · 运行命令 · 交互细节 |
+| [`GLOSSARY.md`](../GLOSSARY.md) | 名词对应哪个类型 / 字段 |
+| [`docs/architecture/MAP.md`](../docs/architecture/MAP.md) | 代码地图：每个文件有什么、谁调它 |
 
-**阅读顺序**：首次进入 → `README.md` → 本文 → `AGENTS.md` → `docs/PRD.md`。写 UI 前必读 `DESIGN.md`。判断进度看 `docs/TODO.md`。
+**阅读顺序**：首次进入 → `README.md` → 本文 → `AGENTS.md` → `docs/PRD.md`。写 UI 前必读 `DESIGN.md`。判断进度看 `docs/TODO.md`。找文件看 `docs/architecture/MAP.md`，不要重新扫目录。
