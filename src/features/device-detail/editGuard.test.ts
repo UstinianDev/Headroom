@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shouldLeaveCreate, shouldLeaveEdit } from './editGuard'
+import { shouldExitOnClose, shouldLeaveCreate, shouldLeaveEdit } from './editGuard'
 
 describe('shouldLeaveEdit', () => {
   it('编辑中被切到另一台设备 → 退出编辑', () => {
@@ -32,5 +32,19 @@ describe('shouldLeaveCreate', () => {
   it('查看与编辑态不受影响', () => {
     expect(shouldLeaveCreate('view')).toBe(false)
     expect(shouldLeaveCreate('edit')).toBe(false)
+  })
+})
+
+describe('shouldExitOnClose', () => {
+  it('新建态必须响应关闭：它没有选中设备，清选中清不掉它', () => {
+    expect(shouldExitOnClose('create')).toBe(true)
+  })
+
+  it('编辑态必须响应关闭', () => {
+    expect(shouldExitOnClose('edit')).toBe(true)
+  })
+
+  it('查看态不需要额外退出动作', () => {
+    expect(shouldExitOnClose('view')).toBe(false)
   })
 })

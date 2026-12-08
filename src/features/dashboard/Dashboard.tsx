@@ -16,7 +16,7 @@ export function Dashboard() {
 
   if (phase === 'loading') {
     return (
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-6">
         <Skeleton lines={2} />
         <Skeleton lines={5} />
         <Skeleton lines={3} />
@@ -24,8 +24,9 @@ export function Dashboard() {
     )
   }
 
+  // 分区之间靠留白分层（gap-7），不画分隔线：深色区里的线会显得脏
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7">
       <FocusBar focusCategory={focusCategory} rows={rows} />
       <StatusDistribution rows={rows} />
       <CategoryBars rows={rows} focusCategory={focusCategory} />

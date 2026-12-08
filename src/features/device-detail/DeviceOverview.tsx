@@ -4,6 +4,7 @@ import { CATEGORY_LABEL } from '@/data/types'
 import { formatDate, formatPrice, relativeDays } from '@/lib/format'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/Button'
+import { MixedTitle } from '@/components/MixedTitle'
 import type { DeviceViewState } from '@/data/types'
 import type { BorrowRecord } from '@/data/types'
 import { BorrowTimeline } from './BorrowTimeline'
@@ -43,12 +44,12 @@ export function DeviceOverview({
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <StatusBadge state={viewState} />
-            <span className="tabular text-[12px] text-muted-soft">{device.code}</span>
+            <span className="tabular text-label text-muted-soft">{device.code}</span>
           </div>
-          <h2 className="mt-2 font-display text-[30px] font-medium leading-tight text-ink">
-            {device.name}
+          <h2 className="mt-3 font-display text-[2rem] font-medium leading-tight tracking-[-0.01em] text-ink">
+            <MixedTitle text={device.name} />
           </h2>
-          <p className="mt-1 text-[13px] text-muted">
+          <p className="mt-1.5 text-caption text-muted">
             {CATEGORY_LABEL[device.category]} · {device.location} · {device.owner} 负责
           </p>
         </div>
@@ -57,7 +58,7 @@ export function DeviceOverview({
           <Button
             variant="secondary"
             size="sm"
-            icon={<Pencil className="size-3.5" aria-hidden />}
+            icon={<Pencil size={16} strokeWidth={1.75} aria-hidden />}
             onClick={onEdit}
           >
             编辑
@@ -65,7 +66,7 @@ export function DeviceOverview({
           <Button
             variant="ghost"
             size="sm"
-            icon={<Trash2 className="size-3.5" aria-hidden />}
+            icon={<Trash2 size={16} strokeWidth={1.75} aria-hidden />}
             onClick={onDelete}
           >
             删除
@@ -73,19 +74,20 @@ export function DeviceOverview({
         </div>
       </div>
 
-      <dl className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-hairline py-5">
+      {/* 不画上下边框：靠底色带分层，四格事实块自成一组 */}
+      <dl className="mt-7 grid grid-cols-2 gap-x-8 gap-y-5 rounded-lg bg-surface-card/45 px-5 py-5">
         <Fact label="购置价格" value={formatPrice(device.price)} mono />
         <Fact label="购入时间" value={formatDate(device.purchasedAt)} mono />
         <Fact label="借用次数" value={`${String(device.borrowCount)} 次`} mono />
         <Fact label="上次借出" value={relativeDays(device.lastBorrowedAt, nowMs)} />
       </dl>
 
-      <section className="mt-6">
+      <section className="mt-8">
         <div className="flex items-baseline justify-between">
-          <h3 className="text-[13px] font-medium text-ink">状态</h3>
-          <span className="text-[12px] text-muted-soft">谁改的谁负责，改完记得说一声</span>
+          <h3 className="text-caption font-medium text-ink">状态</h3>
+          <span className="text-label text-muted-soft">谁改的谁负责，改完记得说一声</span>
         </div>
-        <div className="mt-2.5 flex gap-2">
+        <div className="mt-3 flex gap-2">
           {STATUS_CHOICES.map((opt) => {
             const current = device.status === opt.value
             // 当前状态用 aria-current 而不是 disabled：disabled 会把焦点踢出 Tab 序列
@@ -99,10 +101,10 @@ export function DeviceOverview({
                   if (current || pending) return
                   onStatus(opt.value)
                 }}
-                className={`rounded-md border px-3 py-1.5 text-[12px] font-medium transition-colors duration-120 ${
+                className={`press h-9 rounded-sm px-4 text-label font-medium ${
                   current
-                    ? 'cursor-default border-primary/35 bg-primary-soft text-ink'
-                    : 'border-hairline text-muted hover:bg-surface-card hover:text-ink'
+                    ? 'cursor-default bg-primary-soft text-ink'
+                    : 'bg-surface text-muted hover:bg-surface-subtle hover:text-ink'
                 }`}
               >
                 {opt.label}
@@ -112,18 +114,18 @@ export function DeviceOverview({
         </div>
       </section>
 
-      <section className="mt-7">
-        <h3 className="text-[13px] font-medium text-ink">借用记录</h3>
-        <div className="mt-3">
+      <section className="mt-9">
+        <h3 className="text-caption font-medium text-ink">借用记录</h3>
+        <div className="mt-4">
           <BorrowTimeline records={records} nowMs={nowMs} />
         </div>
       </section>
 
-      <div className="mt-8 border-t border-hairline pt-4">
+      <div className="mt-10">
         <button
           type="button"
           onClick={onCreate}
-          className="text-[12px] text-muted transition-colors duration-120 hover:text-ink"
+          className="text-label text-muted transition-colors duration-120 hover:text-ink"
         >
           找不到要的设备？新建一台
         </button>
@@ -135,8 +137,8 @@ export function DeviceOverview({
 function Fact({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
     <div>
-      <dt className="text-[12px] text-muted-soft">{label}</dt>
-      <dd className={`mt-1 text-[14px] text-ink ${mono ? 'tabular' : ''}`}>{value}</dd>
+      <dt className="text-label text-muted-soft">{label}</dt>
+      <dd className={`mt-1.5 text-copy text-ink ${mono ? 'tabular' : ''}`}>{value}</dd>
     </div>
   )
 }

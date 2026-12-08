@@ -6,7 +6,7 @@ import { join, relative } from 'node:path'
 const ALLOWED = new Set([
   '#faf9f5', '#f5f0e8', '#ffffff', '#efe9de', '#e8e0d2',
   '#181715', '#252320', '#1f1e1b',
-  '#e6dfd8', '#ebe6df', '#141413', '#3d3d3a', '#6c6a64', '#726f67',
+  '#e6dfd8', '#ebe6df', '#141413', '#3d3d3a', '#66635d', '#605d57',
   '#a09d96', '#cc785c', '#a9583e', '#ab5c43', '#f2e4dc',
   '#5db872', '#5db8a6', '#d4a017', '#c64545', '#e06b6b',
   '#d8d0c4', '#c4bbae', '#f7f4ee',

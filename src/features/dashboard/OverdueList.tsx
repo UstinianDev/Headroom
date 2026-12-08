@@ -16,20 +16,22 @@ export function OverdueList({ dataset, nowMs, selectedId, onSelect }: OverdueLis
     .sort((a, b) => b.overdueBy - a.overdueBy)
 
   return (
-    <section className="border-t border-white/6 pt-4">
+    <section>
       <div className="flex items-baseline justify-between">
-        <h3 className="text-[11px] font-medium uppercase tracking-[0.14em] text-on-dark-soft">
+        <h3 className="text-micro font-normal uppercase tracking-[0.14em] text-on-dark-soft">
           逾期
         </h3>
-        <span className="tabular text-[11px] text-on-dark-soft">{overdue.length} 台</span>
+        <span className="tabular text-micro font-normal text-on-dark-soft">
+          {overdue.length} 台
+        </span>
       </div>
 
       {overdue.length === 0 ? (
-        <p className="mt-2 text-[12px] leading-relaxed text-on-dark-soft">
+        <p className="mt-2 text-label leading-relaxed text-on-dark-soft">
           全部按期归还，没人拖货。
         </p>
       ) : (
-        <ul className="mt-2 flex flex-col gap-1.5">
+        <ul className="mt-2 flex flex-col gap-0.5">
           {overdue.map((row) => {
             const record = row.activeRecord
             const days = record ? overdueDays(record, nowMs) : 0
@@ -41,12 +43,16 @@ export function OverdueList({ dataset, nowMs, selectedId, onSelect }: OverdueLis
                     onSelect(row.id)
                   }}
                   aria-pressed={row.id === selectedId}
-                  className={`flex w-full items-baseline justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors duration-120 hover:bg-white/6 ${
+                  className={`flex h-9 w-full items-center justify-between gap-2 rounded-sm px-2 text-left transition-colors duration-120 hover:bg-white/6 ${
                     row.id === selectedId ? 'bg-white/8' : ''
                   }`}
                 >
-                  <span className="min-w-0 truncate text-[12px] text-on-dark">{row.name}</span>
-                  <span className="tabular shrink-0 text-[12px] text-overdue-on-dark">+{days} 天</span>
+                  <span className="min-w-0 truncate text-label font-normal text-on-dark">
+                    {row.name}
+                  </span>
+                  <span className="tabular shrink-0 text-label font-normal text-overdue-on-dark">
+                    +{days} 天
+                  </span>
                 </button>
               </li>
             )

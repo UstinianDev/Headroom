@@ -2,7 +2,10 @@ import type { DeviceDataset } from '@/data/types'
 
 const KEY = 'devices:v1'
 
-/** 240–480ms，用于真实触发加载态而不是摆一个假 spinner */
+/**
+ * 首次加载的模拟延迟：240–480ms，用于真实触发骨架屏。
+ * 写操作不走这个延迟——见 persist 的注释。
+ */
 const LATENCY_MIN = 240
 const LATENCY_MAX = 480
 
@@ -63,9 +66,15 @@ export const repository = {
     return loadDataset(fallback)
   },
 
-  async persist(dataset: DeviceDataset): Promise<DeviceDataset> {
-    await wait()
+  /**
+   * 写操作不再模拟网络延迟。
+   *
+   * 延迟的唯一用途是让加载态「真实发生」，而写操作已经有乐观更新兜住界面，
+   * 再叠一层 240–480ms 只会让每次改状态都像卡了一下——用户感知不到任何信息，
+   * 只感知到慢。同步写盘、异步返回，保持接口仍是 Promise。
+   */
+  persist(dataset: DeviceDataset): Promise<DeviceDataset> {
     saveDataset(dataset)
-    return dataset
+    return Promise.resolve(dataset)
   },
 }

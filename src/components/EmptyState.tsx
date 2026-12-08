@@ -32,16 +32,22 @@ export function EmptyState({
     >
       {constellation ? <Constellation /> : null}
 
+      {/* 星域层在文字下面，文字块不吞点击，否则点标题区连涟漪都没有 */}
       <div
-        className={`relative z-10 flex w-full max-w-[340px] flex-col items-center gap-3 text-center ${
-          constellation ? 'px-4' : ''
+        className={`relative z-10 flex w-full max-w-[380px] flex-col items-center gap-3.5 text-center ${
+          constellation ? 'pointer-events-none px-4' : ''
         }`}
       >
         {icon ? <div className="text-muted-soft">{icon}</div> : null}
-        <h3 className="font-display text-[26px] font-medium leading-snug text-ink">{title}</h3>
-        <p className="text-[13px] leading-relaxed text-muted">{description}</p>
+        <h3 className="font-display lining text-title font-medium leading-snug text-ink">{title}</h3>
+        <p className="text-caption leading-relaxed text-muted">{description}</p>
         {actionLabel !== undefined && onAction ? (
-          <Button variant="primary" size="sm" onClick={onAction} className="mt-1">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={onAction}
+            className="pointer-events-auto mt-1"
+          >
             {actionLabel}
           </Button>
         ) : null}

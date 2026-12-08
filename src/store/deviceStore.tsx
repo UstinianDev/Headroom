@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { BorrowRecord, Device, DeviceDataset } from '@/data/types'
 import { buildSeed } from '@/data/seed'
+import { applyVisibleOrder, sameOrder } from '@/lib/reorder'
 import { clearDataset, repository } from './repository'
 import { loadDataset } from './repository'
 import { nextSelection } from './selection'
@@ -24,6 +25,9 @@ type Action =
   | { type: 'mutate:start' }
   | { type: 'mutate:success'; dataset: DeviceDataset; select: string | null | undefined }
   | { type: 'mutate:error'; message: string }
+  /** 乐观更新：先落界面，写盘失败再回滚 */
+  | { type: 'mutate:optimistic'; dataset: DeviceDataset }
+  | { type: 'mutate:rollback'; dataset: DeviceDataset; message: string }
   | { type: 'error:clear' }
 
 const EMPTY: DeviceDataset = { devices: [], records: [] }
@@ -57,9 +61,17 @@ function reducer(state: State, action: Action): State {
 
 function reduceMutate(
   state: State,
-  action: Extract<Action, { type: 'mutate:start' | 'mutate:success' | 'mutate:error' }>,
+  action: Extract<
+    Action,
+    { type: 'mutate:start' | 'mutate:success' | 'mutate:error' | 'mutate:optimistic' | 'mutate:rollback' }
+  >,
 ): State {
   if (action.type === 'mutate:start') return { ...state, pendingMutation: true }
+  // 乐观提交不置 pending：按钮的 loading 态会让「已生效」看起来像「还在等」
+  if (action.type === 'mutate:optimistic') return { ...state, dataset: action.dataset }
+  if (action.type === 'mutate:rollback') {
+    return { ...state, dataset: action.dataset, errorMessage: action.message }
+  }
   if (action.type === 'mutate:error') {
     return { ...state, pendingMutation: false, errorMessage: action.message }
   }
@@ -87,6 +99,11 @@ export interface DevicesApi {
   updateDevice: (id: string, patch: Partial<Omit<Device, 'id'>>) => Promise<boolean>
   deleteDevice: (id: string) => Promise<boolean>
   setStatus: (id: string, status: Device['status']) => Promise<boolean>
+  /**
+   * 拖拽重排：把「当前可见顺序」写回 devices。
+   * 只动可见设备占的槽位，被筛掉的设备保持原位——否则一次拖动会把没看见的也搅乱。
+   */
+  reorderDevices: (visibleOrder: string[]) => Promise<boolean>
   resetDemo: () => Promise<void>
   dismissError: () => void
 }
@@ -95,6 +112,11 @@ const DevicesContext = createContext<DevicesApi | null>(null)
 
 export function DevicesProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, INITIAL)
+  /** 乐观提交失败时要回滚到「上一次成功落库」的数据 */
+  const stateRef = useRef(state)
+  useEffect(() => {
+    stateRef.current = state
+  }, [state])
 
   useEffect(() => {
     // React 19 对卸载后 dispatch 不再告警，重复 dispatch 同一份数据也是幂等的
@@ -109,15 +131,25 @@ export function DevicesProvider({ children }: { children: ReactNode }) {
     })()
   }, [])
 
+  /**
+   * 乐观提交：状态变更（可借/使用中/维修中）这类操作不等 240–480ms 的模拟写盘，
+   * 界面立刻切过去，写盘在后台跑；失败才回滚并报错。
+   *
+   * 原来每次改状态都要等一个往返，连续点三个按钮就要等三次，
+   * 用户体感是「切换太慢」——延迟本身没有信息量，只是模拟后端的成本。
+   */
   const commit = useCallback(
     async (next: DeviceDataset, select?: string | null): Promise<boolean> => {
-      dispatch({ type: 'mutate:start' })
+      const previous = stateRef.current.dataset
+      // 界面与选中同时落地，写盘在后台跑；成功路径上用户感知不到任何等待
+      dispatch({ type: 'mutate:optimistic', dataset: next })
+      if (select !== undefined) dispatch({ type: 'select', id: select })
       try {
-        const saved = await repository.persist(next)
-        dispatch({ type: 'mutate:success', dataset: saved, select })  // select 为 undefined 表示保留原选中
+        await repository.persist(next)
         return true
       } catch {
-        dispatch({ type: 'mutate:error', message: '保存没成功，改动已还原' })
+        // 回滚到提交前的数据，而不是「看起来没变」的半成品
+        dispatch({ type: 'mutate:rollback', dataset: previous, message: '保存没成功，改动已还原' })
         return false
       }
     },
@@ -165,6 +197,15 @@ export function DevicesProvider({ children }: { children: ReactNode }) {
     [updateDevice],
   )
 
+  const reorderDevices = useCallback<DevicesApi['reorderDevices']>(
+    async (visibleOrder) => {
+      const devices = applyVisibleOrder(state.dataset.devices, visibleOrder)
+      if (sameOrder(devices, state.dataset.devices)) return true
+      return commit({ ...state.dataset, devices })
+    },
+    [commit, state.dataset],
+  )
+
   const resetDemo = useCallback(async () => {
     clearDataset()
     const seed = buildSeed()
@@ -202,6 +243,7 @@ export function DevicesProvider({ children }: { children: ReactNode }) {
       updateDevice,
       deleteDevice,
       setStatus,
+      reorderDevices,
       resetDemo,
       dismissError,
     }),
@@ -218,6 +260,7 @@ export function DevicesProvider({ children }: { children: ReactNode }) {
       updateDevice,
       deleteDevice,
       setStatus,
+      reorderDevices,
       resetDemo,
       dismissError,
     ],

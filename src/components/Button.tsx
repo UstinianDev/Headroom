@@ -9,15 +9,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: ReactNode
 }
 
+/**
+ * 不画边框：primary 靠色块，secondary 靠 1% 色阶差（surface vs surface-card）。
+ * 唯一保留描边的是 secondary 的 hairline——白底在奶油画布上不描边会浮不起来。
+ */
 const VARIANT: Record<Variant, string> = {
-  primary:
-    'bg-primary-strong text-white border-transparent hover:bg-primary-active active:scale-[0.98]',
-  secondary:
-    'bg-surface text-ink border-hairline hover:bg-surface-card active:scale-[0.98]',
-  ghost:
-    'bg-transparent text-body border-transparent hover:bg-surface-card active:scale-[0.98]',
-  danger:
-    'bg-error text-white border-transparent hover:brightness-95 active:scale-[0.98]',
+  primary: 'bg-primary-strong text-white shadow-[0_1px_2px_rgba(20,20,19,0.12)] hover:bg-primary-active',
+  secondary: 'bg-surface text-ink ring-1 ring-hairline hover:bg-surface-subtle',
+  ghost: 'bg-transparent text-body hover:bg-surface-card',
+  danger: 'bg-error text-white shadow-[0_1px_2px_rgba(20,20,19,0.12)] hover:brightness-95',
 }
 
 export function Button({
@@ -36,8 +36,8 @@ export function Button({
       type="button"
       disabled={isDisabled}
       aria-busy={loading}
-      className={`inline-flex items-center justify-center gap-2 rounded-md border font-medium leading-none transition-[background-color,transform] duration-120 ease-out disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT[variant]} ${
-        size === 'md' ? 'h-10 px-5 text-[13px]' : 'h-8 px-3 text-[12px]'
+      className={`press inline-flex items-center justify-center gap-2 rounded-md font-medium leading-none disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT[variant]} ${
+        size === 'md' ? 'h-11 px-5 text-label' : 'h-9 px-3.5 text-label'
       } ${className}`}
       {...rest}
     >

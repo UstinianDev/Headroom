@@ -71,7 +71,7 @@ function ToastCard({ item }: { item: ToastItem }) {
   return (
     <div
       role="status"
-      className={`pointer-events-auto flex items-center gap-2.5 rounded-lg bg-dark px-4 py-3 text-[13px] text-on-dark transition-[opacity,transform] duration-180 ease-out ${
+      className={`pointer-events-auto flex items-center gap-2.5 rounded-lg bg-dark px-4 py-3 text-caption text-on-dark shadow-[0_8px_24px_rgba(20,20,19,0.18)] transition-[opacity,transform] duration-180 ease-out ${
         entered ? 'translate-y-0 opacity-100' : '-translate-y-1.5 opacity-0'
       }`}
     >

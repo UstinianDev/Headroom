@@ -14,24 +14,26 @@ export function TextField({ label, error, hint, className = '', ...rest }: TextF
 
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-[12px] font-medium text-muted">
+      <label htmlFor={id} className="text-label font-medium text-muted">
         {label}
       </label>
       <input
         id={id}
         aria-invalid={error !== undefined}
         aria-describedby={error ? errorId : hint ? hintId : undefined}
-        className={`h-10 rounded-md border bg-surface px-3 text-[14px] text-ink outline-none transition-[border-color,box-shadow] duration-120 placeholder:text-muted-soft focus:border-primary focus:ring-2 focus:ring-primary/15 ${
-          error ? 'border-error' : 'border-hairline'
+        className={`h-11 rounded-md bg-surface px-3.5 text-copy text-ink outline-none transition-[box-shadow] duration-120 placeholder:text-muted-soft focus:ring-2 ${
+          error
+            ? 'ring-1 ring-error focus:ring-error/35'
+            : 'ring-1 ring-hairline focus:ring-primary/35'
         }`}
         {...rest}
       />
       {error ? (
-        <p id={errorId} role="alert" className="text-[12px] text-error">
+        <p id={errorId} role="alert" className="text-label text-error">
           {error}
         </p>
       ) : hint ? (
-        <p id={hintId} className="text-[12px] text-muted-soft">
+        <p id={hintId} className="text-label text-muted-soft">
           {hint}
         </p>
       ) : null}
@@ -48,12 +50,12 @@ export function SelectField({ label, options, className = '', ...rest }: SelectF
   const id = useId()
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-[12px] font-medium text-muted">
+      <label htmlFor={id} className="text-label font-medium text-muted">
         {label}
       </label>
       <select
         id={id}
-        className="h-10 rounded-md border border-hairline bg-surface px-3 text-[14px] text-ink outline-none transition-[border-color,box-shadow] duration-120 focus:border-primary focus:ring-2 focus:ring-primary/15"
+        className="h-11 rounded-md bg-surface px-3.5 text-copy text-ink outline-none ring-1 ring-hairline transition-[box-shadow] duration-120 focus:ring-2 focus:ring-primary/35"
         {...rest}
       >
         {options.map((o) => (

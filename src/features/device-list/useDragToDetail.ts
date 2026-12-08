@@ -7,26 +7,37 @@ export interface DragState {
   deviceId: string
 }
 
+/** 拖拽的落点语义：主界面 = 打开详情，侧栏行间 = 重排顺序 */
+export type DropIntent = { kind: 'detail' } | { kind: 'reorder'; gap: number }
+
 interface DragOptions {
-  /** 拖拽投放 */
-  onDrop: (deviceId: string) => void
   /** 普通点击选中 */
   onSelect: (deviceId: string) => void
-  /** 落点判定：只有落在主界面才算「拖到了那里」 */
-  isDropTarget: (x: number, y: number) => boolean
+  /** 松手：由落点决定语义 */
+  onDrop: (deviceId: string, intent: DropIntent) => void
+  /** 主界面投放判定 */
+  isDetailTarget: (x: number, y: number) => boolean
+  /** 指针在列表上的行间缝隙；不在列表内返回 null */
+  gapAt: (x: number, y: number) => number | null
+  /** 拖到列表上下边缘时自动滚动，否则长列表的后半段根本拖不到 */
+  autoScroll?: (y: number) => void
 }
 
 /**
- * 指针按住设备行超过 8px 才算拖拽；松手时若指针落在主界面则选中该设备。
+ * 指针按住设备行超过 8px 才算拖拽。
  *
  * 跟手坐标写进 ref + rAF 直接改 transform，不走 setState：
  * 每次 pointermove 触发整棵列表重渲染，影像会明显滞后于指针。
  * 只有「开始拖」与「结束拖」两次状态变化进 React。
+ *
+ * 拖拽期间不加任何 CSS 过渡——拖拽要瞬间到位，过渡只会让人感觉慢半拍。
  */
-export function useDragToDetail({ onDrop, onSelect, isDropTarget }: DragOptions) {
+export function useDragToDetail({ onSelect, onDrop, isDetailTarget, gapAt, autoScroll }: DragOptions) {
   const [drag, setDrag] = useState<DragState | null>(null)
   /** 按住中的行：用于「按下即翘起」，与「已进入拖拽」是两个阶段 */
   const [pressedId, setPressedId] = useState<string | null>(null)
+  /** 拖拽中的插入缝隙；null 表示当前落点不产生重排 */
+  const [dragGap, setDragGap] = useState<number | null>(null)
   const ghostRef = useRef<HTMLDivElement | null>(null)
   const start = useRef<{ x: number; y: number; id: string } | null>(null)
   const active = useRef(false)
@@ -88,8 +99,10 @@ export function useDragToDetail({ onDrop, onSelect, isDropTarget }: DragOptions)
       }
       pending.current = { x: e.clientX, y: e.clientY }
       if (raf.current === 0) raf.current = requestAnimationFrame(flush)
+      setDragGap(gapAt(e.clientX, e.clientY))
+      autoScroll?.(e.clientY)
     },
-    [flush, pin],
+    [flush, pin, gapAt, autoScroll],
   )
 
   const finish = useCallback(
@@ -99,6 +112,7 @@ export function useDragToDetail({ onDrop, onSelect, isDropTarget }: DragOptions)
       start.current = null
       active.current = false
       setPressedId(null)
+      setDragGap(null)
       if (raf.current) {
         cancelAnimationFrame(raf.current)
         raf.current = 0
@@ -106,10 +120,16 @@ export function useDragToDetail({ onDrop, onSelect, isDropTarget }: DragOptions)
       setDrag(null)
       if (!wasDragging || id === null) return
       suppressClick.current = true
-      // 拖出去又松手、或落在列表自己身上，都不算投放
-      if (dropped && isDropTarget(x, y)) onDrop(id)
+      if (!dropped) return
+      // 侧栏行间优先：它比主界面更精确，也避免侧栏右边缘与详情区交界处误开详情
+      const gap = gapAt(x, y)
+      if (gap !== null) {
+        onDrop(id, { kind: 'reorder', gap })
+        return
+      }
+      if (isDetailTarget(x, y)) onDrop(id, { kind: 'detail' })
     },
-    [onDrop, isDropTarget],
+    [gapAt, isDetailTarget, onDrop],
   )
 
   const onPointerUp = useCallback(
@@ -145,6 +165,7 @@ export function useDragToDetail({ onDrop, onSelect, isDropTarget }: DragOptions)
 
   return {
     drag,
+    dragGap,
     pressedId,
     ghostRef,
     handler: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClick },

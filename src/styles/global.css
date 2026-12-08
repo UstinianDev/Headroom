@@ -13,7 +13,7 @@
   body {
     margin: 0;
     font-family: var(--font-ui);
-    font-size: 0.9375rem;
+    font-size: 1rem;
     line-height: 1.55;
     color: var(--color-body);
     background-color: var(--color-canvas);
@@ -22,6 +22,14 @@
     background-attachment: fixed;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  /*
+   * 连续圆角：超椭圆曲率，iOS 那种「不断折」的转角。
+   * 浏览器不支持时整条声明被忽略，自动退回普通圆弧，无降级成本。
+   */
+  [class*='rounded'] {
+    corner-shape: squircle;
   }
 
   /* 浏览器原生表面：这些细节决定页面是做出来的还是拼出来的 */
@@ -76,6 +84,36 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum';
   }
+
+  /*
+   * 旧式数字修正：Cormorant 默认 oldstyle，1 是细竖线、3 会下沉，
+   * 「13」会被读成「I3」。展示字号必须开 lining。
+   */
+  .lining {
+    font-variant-numeric: lining-nums;
+    font-feature-settings: 'lnum';
+  }
+
+  /*
+   * 动效分性格：按下快、回弹带一点过冲。
+   * 拖拽不在此列——拖拽由 rAF 直写 transform，任何过渡都会拖泥带水。
+   */
+  .press {
+    transition:
+      background-color 120ms ease-out,
+      transform 140ms var(--ease-spring);
+  }
+
+  .press:active {
+    transform: scale(0.96);
+    transition-duration: 90ms;
+    transition-timing-function: ease-out;
+  }
+
+  .press:disabled:active,
+  .press[aria-disabled='true']:active {
+    transform: none;
+  }
 }
 
 @keyframes skeleton-pulse {
@@ -99,61 +137,6 @@
   }
 }
 
-@keyframes star-pulse {
-  0% {
-    transform: scale(1);
-    opacity: 0.85;
-  }
-  45% {
-    transform: scale(3.4);
-    opacity: 0.95;
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes star-spring {
-  0% {
-    transform: translate(0px, 0px) scale(1);
-  }
-  30% {
-    transform: translate(var(--dx), var(--dy)) scale(var(--sc));
-  }
-  58% {
-    transform: translate(calc(var(--dx) * 0.3), calc(var(--dy) * 0.3))
-      scale(calc(1 + (var(--sc) - 1) * 0.45));
-  }
-  100% {
-    transform: translate(0px, 0px) scale(1);
-  }
-}
-
-@keyframes constellation-glow {
-  0% {
-    opacity: 0;
-    transform: scale(0.35);
-  }
-  35% {
-    opacity: 1;
-    transform: scale(0.9);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.15);
-  }
-}
-
-@keyframes star-breathe {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 @keyframes row-enter {
   from {
     opacity: 0;
@@ -162,6 +145,17 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 

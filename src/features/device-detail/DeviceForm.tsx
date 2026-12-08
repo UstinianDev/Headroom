@@ -64,7 +64,7 @@ export function DeviceForm({ initial, existingCodes, pending, onSubmit, onCancel
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5"
       onSubmit={(e) => {
         e.preventDefault()
         submit()
@@ -89,7 +89,7 @@ export function DeviceForm({ initial, existingCodes, pending, onSubmit, onCancel
         placeholder="索尼 A7M4 机身"
         error={errors.name}
       />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-4">
         <SelectField
           label="类别"
           value={draft.category}
@@ -107,7 +107,7 @@ export function DeviceForm({ initial, existingCodes, pending, onSubmit, onCancel
           options={STATUS_OPTIONS}
         />
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-4">
         <TextField
           label="存放地点"
           value={draft.location}
@@ -137,7 +137,7 @@ export function DeviceForm({ initial, existingCodes, pending, onSubmit, onCancel
         error={errors.price}
       />
 
-      <div className="mt-1 flex justify-end gap-2">
+      <div className="mt-2 flex justify-end gap-2.5">
         <Button variant="secondary" onClick={onCancel} disabled={pending}>
           取消
         </Button>

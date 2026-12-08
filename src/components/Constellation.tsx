@@ -52,6 +52,12 @@ const DOT_RADIUS = 1.3
 /** 涟漪：从落点向外扩一圈，扫过的点临时提亮 */
 const RIPPLE_DURATION = 620
 const RIPPLE_MAX_RADIUS = 150
+/**
+ * 波前经过时点的目标不透明度。
+ * 涟漪必须把任意位置的点提到「一眼看得见」，而不是在原点的基础上加一点：
+ * 左下角的点本就只有 0.05，相对加亮后仍然像没反应。
+ */
+const RIPPLE_TARGET_ALPHA = 0.62
 
 /**
  * 空状态星点层：Canvas 逐帧绘制。
@@ -80,8 +86,9 @@ export function Constellation({ onPoke }: ConstellationProps) {
     const ripples = ripplesRef.current
 
     for (const dot of dotsRef.current) {
-      const { boost, grow } = boostAt(dot, ripples, now)
-      const alpha = Math.min(1, dot.alpha + boost)
+      const { hit, grow } = boostAt(dot, ripples, now)
+      // 向可见阈值插值：无论原点多淡，波前扫过都要显出完整的点
+      const alpha = dot.alpha + (RIPPLE_TARGET_ALPHA - dot.alpha) * hit
       if (alpha <= 0.004) continue
       ctx.beginPath()
       ctx.arc(dot.x, dot.y, DOT_RADIUS + grow, 0, Math.PI * 2)
@@ -209,8 +216,8 @@ export function boostAt(
   dot: { x: number; y: number },
   ripples: readonly Ripple[],
   now: number,
-): { boost: number; grow: number } {
-  let boost = 0
+): { hit: number; grow: number } {
+  let hit = 0
   let grow = 0
   for (const r of ripples) {
     const t = (now - r.born) / RIPPLE_DURATION
@@ -219,13 +226,18 @@ export function boostAt(
     const dist = Math.hypot(dot.x - r.x, dot.y - r.y)
     const band = Math.max(0, 1 - Math.abs(dist - radius) / 46)
     const decay = 1 - t
-    boost = Math.max(boost, band * decay * 0.8)
+    hit = Math.max(hit, band * decay)
     grow = Math.max(grow, band * decay * 1.5)
   }
-  return { boost, grow }
+  return { hit, grow }
 }
 
-/** 按画布像素尺寸生成等距网格点；右上深、朝左下渐淡，文案区留空 */
+/**
+ * 按画布像素尺寸生成等距网格点；右上深、朝左下渐淡，文案区留空。
+ *
+ * 左下角不做硬截断：截断会让「淡」变成「不存在」，点那里连涟漪都提不亮。
+ * 改成平滑衰减到基线，网格保持完整，只是几乎看不见。
+ */
 function buildDots(w: number, h: number): { x: number; y: number; alpha: number }[] {
   const dots: { x: number; y: number; alpha: number }[] = []
   for (let row = 0; row < GRID_ROWS; row += 1) {
@@ -234,10 +246,9 @@ function buildDots(w: number, h: number): { x: number; y: number; alpha: number 
       const ny = (row + 0.5) / GRID_ROWS
       if (inTextSafeZone(nx * 100, ny * 100)) continue
       const depth = signedDepth(nx, ny) / Math.SQRT2
-      if (depth < 0.3) continue
-      const closeness = Math.min(Math.max((depth - 0.3) / 0.7, 0), 1)
-      // 整体压淡：最深约 0.30
-      const alpha = 0.035 + closeness ** 1.5 * 0.27
+      const closeness = Math.min(Math.max(depth, 0), 1)
+      // 左下基线 0.022：屏幕上几乎不可见，但点确实存在，涟漪扫过时能提亮
+      const alpha = 0.022 + closeness ** 1.6 * 0.278
       dots.push({ x: nx * w, y: ny * h, alpha })
     }
   }

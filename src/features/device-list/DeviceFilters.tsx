@@ -1,7 +1,8 @@
 import { Search, X } from 'lucide-react'
 import type { DeviceCategory, DeviceViewState } from '@/data/types'
 import { CATEGORIES, CATEGORY_LABEL, STATUS_LABEL } from '@/data/types'
-import type { FilterState, SortKey } from '@/store/selectors'
+import type { FilterState, SortMode } from '@/store/selectors'
+import { Popover } from '@/components/Popover'
 
 const STATE_OPTIONS: { value: DeviceViewState | null; label: string }[] = [
   { value: null, label: '全部' },
@@ -11,11 +12,12 @@ const STATE_OPTIONS: { value: DeviceViewState | null; label: string }[] = [
   { value: 'overdue', label: STATUS_LABEL.overdue },
 ]
 
-const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+const SORT_OPTIONS: { value: SortMode; label: string }[] = [
   { value: 'recent', label: '最近借用' },
   { value: 'price', label: '价格' },
   { value: 'borrowCount', label: '借用次数' },
   { value: 'name', label: '名称' },
+  { value: 'custom', label: '手动顺序' },
 ]
 
 interface DeviceFiltersProps {
@@ -25,6 +27,12 @@ interface DeviceFiltersProps {
   totalCount: number
 }
 
+/**
+ * 侧栏筛选。
+ *
+ * 间距规则：组间 16px、组内 6px——组间明显比组内松，扫读时自然分块。
+ * 两侧留白统一 px-5，与列表行、底部计数条同一把尺子。
+ */
 export function DeviceFilters({ filter, onChange, resultCount, totalCount }: DeviceFiltersProps) {
   const toggleCategory = (category: DeviceCategory) => {
     const exists = filter.categories.includes(category)
@@ -40,10 +48,12 @@ export function DeviceFilters({ filter, onChange, resultCount, totalCount }: Dev
     filter.categories.length > 0 || filter.state !== null || filter.keyword.trim().length > 0
 
   return (
-    <div className="flex flex-col gap-3 border-b border-hairline px-4 pb-3 pt-4">
+    <div className="flex flex-col gap-4 border-b border-hairline-soft px-5 pb-4 pt-5">
       <div className="relative">
         <Search
-          className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-soft"
+          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-soft"
+          size={16}
+          strokeWidth={1.75}
           aria-hidden
         />
         <input
@@ -54,7 +64,7 @@ export function DeviceFilters({ filter, onChange, resultCount, totalCount }: Dev
           }}
           placeholder="搜名称或资产编号"
           aria-label="搜索设备"
-          className="h-9 w-full rounded-md border border-hairline bg-surface pl-9 pr-3 text-[13px] text-ink outline-none transition-[border-color,box-shadow] duration-120 placeholder:text-muted-soft focus:border-primary focus:ring-2 focus:ring-primary/15"
+          className="h-10 w-full rounded-md bg-surface pl-10 pr-3 text-label text-ink outline-none ring-1 ring-hairline transition-[box-shadow] duration-120 placeholder:text-muted-soft focus:ring-2 focus:ring-primary/35"
         />
       </div>
 
@@ -69,7 +79,7 @@ export function DeviceFilters({ filter, onChange, resultCount, totalCount }: Dev
               onClick={() => {
                 onChange({ ...filter, state: opt.value })
               }}
-              className={`rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors duration-120 ${
+              className={`press h-8 rounded-sm px-3 text-label font-medium ${
                 active
                   ? 'bg-surface-card text-ink'
                   : 'text-muted hover:bg-surface-card/60 hover:text-body'
@@ -92,10 +102,10 @@ export function DeviceFilters({ filter, onChange, resultCount, totalCount }: Dev
               onClick={() => {
                 toggleCategory(category)
               }}
-              className={`rounded-md border px-2.5 py-1 text-[12px] transition-colors duration-120 ${
+              className={`press h-8 rounded-sm px-3 text-label ${
                 active
-                  ? 'border-primary/35 bg-primary-soft text-ink'
-                  : 'border-hairline text-muted hover:border-hairline hover:bg-surface-card/60 hover:text-body'
+                  ? 'bg-primary-soft text-ink'
+                  : 'bg-surface text-muted hover:bg-surface-subtle hover:text-body'
               }`}
             >
               {CATEGORY_LABEL[category]}
@@ -104,26 +114,19 @@ export function DeviceFilters({ filter, onChange, resultCount, totalCount }: Dev
         })}
       </div>
 
-      <div className="flex items-center justify-between gap-2 pt-0.5">
-        <label className="flex items-center gap-1.5 text-[12px] text-muted">
-          <span className="sr-only">排序</span>
-          <select
-            value={filter.sort}
-            onChange={(e) => {
-              onChange({ ...filter, sort: e.target.value as SortKey })
-            }}
-            className="h-7 rounded-md border border-hairline bg-surface px-1.5 text-[12px] text-body outline-none focus:border-primary"
-          >
-            {SORT_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="flex items-center justify-between gap-2">
+        <Popover
+          label="排序"
+          value={filter.sort}
+          options={SORT_OPTIONS}
+          onChange={(sort) => {
+            onChange({ ...filter, sort })
+          }}
+          panelWidth={148}
+        />
 
         <div className="flex items-center gap-2">
-          <span className="tabular text-[12px] text-muted-soft">
+          <span className="tabular text-label text-muted-soft">
             {resultCount} / {totalCount}
           </span>
           {hasFilter ? (
@@ -132,9 +135,9 @@ export function DeviceFilters({ filter, onChange, resultCount, totalCount }: Dev
               onClick={() => {
                 onChange({ ...filter, categories: [], state: null, keyword: '' })
               }}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] text-muted transition-colors duration-120 hover:bg-surface-card hover:text-ink"
+              className="press inline-flex h-8 items-center gap-1 rounded-sm px-2 text-label text-muted hover:bg-surface-card hover:text-ink"
             >
-              <X className="size-3" aria-hidden />
+              <X size={14} strokeWidth={2} aria-hidden />
               清除
             </button>
           ) : null}

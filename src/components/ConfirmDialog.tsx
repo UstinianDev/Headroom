@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Button } from './Button'
+import { MixedTitle } from './MixedTitle'
 
 interface ConfirmDialogProps {
   open: boolean
@@ -49,13 +50,13 @@ export function ConfirmDialog({
   return (
     <dialog
       ref={ref}
-      className="m-auto w-[400px] max-w-[calc(100vw-2rem)] rounded-xl border border-hairline bg-surface p-6 text-ink backdrop:bg-ink/25 backdrop:backdrop-blur-[2px]"
+      className="m-auto w-[400px] max-w-[calc(100vw-2rem)] rounded-xl bg-surface p-6 text-ink shadow-[0_24px_64px_rgba(20,20,19,0.24)] backdrop:bg-ink/25 backdrop:backdrop-blur-[2px]"
       aria-labelledby="confirm-title"
     >
-      <h2 id="confirm-title" className="font-display text-[22px] font-medium leading-snug">
-        {title}
+      <h2 id="confirm-title" className="font-display text-subtitle font-medium leading-snug">
+        <MixedTitle text={title} />
       </h2>
-      <p className="mt-2 text-[13px] leading-relaxed text-muted">{description}</p>
+      <p className="mt-2 text-caption leading-relaxed text-muted">{description}</p>
       <div className="mt-6 flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancel} disabled={pending}>
           取消
