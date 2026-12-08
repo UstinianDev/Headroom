@@ -43,39 +43,35 @@ npm run gate       # typecheck → lint → 颜色纪律 → test → build
 .
 ├── README.md                    项目简介与运行说明
 ├── DESIGN.md                    视觉系统（token 与组件规格）
+├── GLOSSARY.md                  术语 → 类型/字段
 ├── docs/
-│   ├── PRD.md                   产品需求文档
-│   ├── TODO.md                  进度与验收清单
+│   ├── README.md                文档入口与阅读链路（从这里进）
+│   ├── PRD.md                   需求、数据模型、验收标准、范围外
+│   ├── TODO.md                  当前能力、待办、已知问题
+│   ├── DELIVERY.md              交付清单、视频脚本、风险
+│   ├── architecture/MAP.md      代码地图（找文件先看这里）
 │   └── assets/                  文档配图（真实界面截图）
 ├── .claude/
 │   ├── AGENTS.md                设计规则 + Loop Engineering
 │   └── CLAUDE.md                本文件
+├── scripts/check-design-tokens.mjs   颜色纪律门禁
 └── src/
     ├── main.tsx                 入口
-    ├── App.tsx                  三区布局壳
-    ├── styles/
-    │   ├── tokens.css           DESIGN.md token → CSS 变量
-    │   └── global.css           全局重置、字体、滚动条、选区
-    ├── data/
-    │   ├── types.ts             Device / BorrowRecord / DeviceViewState
-    │   └── seed.ts              28 台设备 + 40 条借用记录
-    ├── store/
-    │   ├── repository.ts        Mock 仓储：CRUD + 延迟 + localStorage
-    │   ├── deviceStore.ts       设备状态与派生计算
-    │   └── selectors.ts         筛选、排序、看板聚合
-    ├── components/
-    │   ├── Button.tsx
-    │   ├── TextField.tsx
-    │   ├── Select.tsx
-    │   ├── Toast.tsx
-    │   ├── Drawer.tsx
-    │   ├── Skeleton.tsx
-    │   └── EmptyState.tsx
+    ├── App.tsx                  三区布局壳、分屏把手、移动端抽屉
+    ├── styles/                  tokens.css（@theme）、global.css（重置与工具类）
+    ├── data/                    types.ts（类型与中文标签）、seed.ts（28 台 + 40 条）
+    ├── lib/                     clock · format · greeting · reorder · spring
+    ├── store/                   repository · deviceStore · selectors · selection · storage
+    ├── components/              Button · Field · StatusBadge · Skeleton · EmptyState
+    │                            Toast · ConfirmDialog · Constellation · SheetHandle
+    │                            SplitHandle · Popover · MixedTitle · Icon
     └── features/
-        ├── device-list/         模块 1
-        ├── device-detail/       模块 2
-        └── dashboard/           模块 3
+        ├── device-list/         模块 1：列表、筛选、双落点拖拽
+        ├── device-detail/       模块 2：详情、表单、校验、表单态收敛
+        └── dashboard/           模块 3：状态分布、分类占用、趋势、逾期
 ```
+
+> 逐文件的职责与调用关系不在这里重复，见 [`docs/architecture/MAP.md`](../docs/architecture/MAP.md)。
 
 ---
 
@@ -91,22 +87,28 @@ npm run gate       # typecheck → lint → 颜色纪律 → test → build
 
 - 函数组件 + hooks，不用 class
 - 组件文件名 PascalCase，工具函数 camelCase
-- 一个组件一个文件；超过 150 行考虑拆分
+- 一个组件一个文件；超过 150 行考虑拆分（`max-lines-per-function` 已设为 150 硬上限）
 - 派生数据用 `useMemo`，不写进 `useState` 同步维护
 - 副作用只在 `useEffect` 里，不写在渲染期
+- **例外**：依赖 props 的派生状态收敛（如 `useDetailMode` 的四条规则）在渲染期同步收敛，
+  不用 effect——effect 会多渲一帧，界面会闪
+- 传给 `memo` 组件的事件回调**不能按行新建**，否则整列 memo 失效（实测状态切换从 5ms 涨到 60ms）
 
 ### 4.3 样式
 
 - Tailwind 原子类为主，跨组件复用的组合抽成组件
-- 颜色、间距、圆角、字号**只用 `DESIGN.md` 的 token**，禁止裸写十六进制
+- 颜色、间距、圆角、字号**只用 `DESIGN.md` 的 token**，禁止裸写十六进制（`scripts/check-design-tokens.mjs` 会拦）
+- 字号用语义类 `text-copy` / `text-label` / `text-caption` / `text-micro`，不写 `text-[13px]`
 - 复杂动效用 CSS 变量 + `@keyframes`，交互状态过渡用 Tailwind `transition-*`
+- 拖拽期间必须关掉 `transition`（见 `DESIGN.md` §6.1）
 - 不使用 `!important`
 
 ### 4.4 状态管理
 
-- 单一数据源在 `store/deviceStore.ts`，用 `useReducer` 或轻量 store，不引 Redux
+- 单一数据源在 `store/deviceStore.tsx`，用 `useReducer`，不引 Redux
 - 选中设备 ID 与设备列表同源，避免两份状态
 - 逾期状态是**派生值**，由 `selectors.ts` 从借用记录算出，不落库
+- 写操作走**乐观提交**：先落界面再写盘，失败回滚。不要给写操作加人为延迟
 
 ### 4.5 命名
 
@@ -135,21 +137,22 @@ npm run gate       # typecheck → lint → 颜色纪律 → test → build
 - 不删除测试
 - 不引入组件库（Ant Design / shadcn / MUI 等）
 - 不做 `docs/PRD.md` §13 列出的范围外功能
-- 不修改已裁定的视觉 token，除非同步更新 `DESIGN.md` 并说明理由
-- 打包时排除 `node_modules`、`.tmp_img`、`.claude/skills/stageshow`
+- 不修改已裁定的视觉 token，除非同步更新 `DESIGN.md`、重算对比度矩阵并说明理由
+- 打包时排除 `node_modules`、`dist`、`.claude/skills/`
 
 ---
 
 ## 6. 文档索引
 
+**文档入口是 [`docs/README.md`](../docs/README.md)，那里有完整索引与阅读链路。** 本表只列最常用的几份：
+
 | 文档 | 内容 |
 |---|---|
-| [`.claude/AGENTS.md`](AGENTS.md) | 设计规则 · Loop Engineering 工作流 · 文档路由 |
-| [`docs/PRD.md`](../docs/PRD.md) | 需求 · 数据模型 · 交互规格 · 验收标准 · 范围外 |
-| [`docs/TODO.md`](../docs/TODO.md) | 已完成 / 正在做 / 待开发 / 已知问题 |
+| [`docs/README.md`](../docs/README.md) | 文档入口 · 索引 · 阅读链路 · 维护规则 |
+| [`.claude/AGENTS.md`](AGENTS.md) | 设计规则 · Loop Engineering 工作流 |
+| [`docs/PRD.md`](../docs/PRD.md) | 需求 · 数据模型 · 验收标准 · 范围外 |
+| [`docs/TODO.md`](../docs/TODO.md) | 当前能力 · 待办 · 已知问题 |
 | [`DESIGN.md`](../DESIGN.md) | 视觉 token · 组件规格 · 禁止项 |
-| [`README.md`](../README.md) | 项目简介 · 技术栈 · 运行命令 · 交互细节 |
-| [`GLOSSARY.md`](../GLOSSARY.md) | 名词对应哪个类型 / 字段 |
 | [`docs/architecture/MAP.md`](../docs/architecture/MAP.md) | 代码地图：每个文件有什么、谁调它 |
 
-**阅读顺序**：首次进入 → `README.md` → 本文 → `AGENTS.md` → `docs/PRD.md`。写 UI 前必读 `DESIGN.md`。判断进度看 `docs/TODO.md`。找文件看 `docs/architecture/MAP.md`，不要重新扫目录。
+**阅读顺序**：`docs/README.md` §2 有完整链路。找文件看 `MAP.md`，不要重新扫目录。
