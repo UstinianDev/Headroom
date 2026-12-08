@@ -19,7 +19,7 @@ export function DragGhost({ drag, row, ghostRef }: DragGhostProps) {
     <div
       ref={ghostRef}
       aria-hidden
-      className="pointer-events-none fixed left-0 top-0 z-50 w-[300px] rounded-lg border border-hairline bg-surface px-3.5 py-2.5 shadow-[0_12px_32px_rgba(20,20,19,0.18)]"
+      className="pointer-events-none fixed left-0 top-0 z-50 w-[300px] rounded-lg border border-hairline bg-surface px-3.5 py-2.5 shadow-[0_12px_32px_rgba(20,20,19,0.18)] will-change-transform"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[13px] font-medium text-ink">{row.name}</span>

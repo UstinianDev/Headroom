@@ -113,6 +113,37 @@
   }
 }
 
+@keyframes star-spring {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  38% {
+    transform: translate(var(--dx), var(--dy)) scale(var(--sc));
+  }
+  62% {
+    transform: translate(calc(var(--dx) * 0.35), calc(var(--dy) * 0.35))
+      scale(calc(1 + (var(--sc) - 1) * 0.55));
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+}
+
+@keyframes constellation-glow {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+
 @keyframes star-breathe {
   0%,
   100% {

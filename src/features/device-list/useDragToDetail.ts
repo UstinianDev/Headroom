@@ -77,8 +77,8 @@ export function useDragToDetail({ onDrop, onSelect, isDropTarget }: DragOptions)
         active.current = true
         pin(e.clientX, e.clientY)
         setDrag({ deviceId: s.id })
-        // 影像在下一帧才挂载，届时再钉一次位置
-        requestAnimationFrame(() => {
+        // 挂载当帧就把位置钉住，不再多等一帧
+        queueMicrotask(() => {
           pin(e.clientX, e.clientY)
         })
         return

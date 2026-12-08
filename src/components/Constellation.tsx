@@ -31,10 +31,22 @@ export function signedDepth(nx: number, ny: number): number {
 }
 
 /** 等距网格：横向纵向间距一致，格点位置严格规则。密度偏高 */
-const GRID_COLS = 34
-const GRID_ROWS = 22
-const UNIFORM_RADIUS = 1.7
-const PULSE_RADIUS_PCT = 30
+const GRID_COLS = 46
+const GRID_ROWS = 30
+const UNIFORM_RADIUS = 1.5
+const PULSE_RADIUS_PCT = 8
+
+/**
+ * 文案禁区：与 EmptyState 里那块 max-w-[340px] 的文本块对应。
+ * 星点与光晕都不许进这块，否则会压在标题和说明上。
+ * 取百分比是相对整个星点层，留足余量。
+ */
+// 实测文案占比 x 27.4–72.6% / y 40.6–59.4%，各留 1% 余量，刚好不碰
+const TEXT_SAFE = { x0: 26.4, x1: 73.6, y0: 39.6, y1: 60.4 }
+
+export function inTextSafeZone(xPct: number, yPct: number): boolean {
+  return xPct >= TEXT_SAFE.x0 && xPct <= TEXT_SAFE.x1 && yPct >= TEXT_SAFE.y0 && yPct <= TEXT_SAFE.y1
+}
 
 function buildStars(): Star[] {
   const rand = seeded(20261209)
@@ -45,6 +57,8 @@ function buildStars(): Star[] {
       // 严格等距：格心位置不带随机偏移，间距处处一致
       const nx = (col + 0.5) / GRID_COLS
       const ny = (row + 0.5) / GRID_ROWS
+      // 文案区不撒点
+      if (inTextSafeZone(nx * 100, ny * 100)) continue
       const depth = signedDepth(nx, ny)
       // 左下角留出不可见区：深度低于 0.45 的点直接不生成
       if (depth < 0.45) continue
@@ -112,11 +126,12 @@ export function Constellation({ onPoke }: ConstellationProps) {
 
       waveSeq.current += 1
       const key = waveSeq.current
-      setWaves((prev) => [...prev, { key, hits, cx: xPct, cy: yPct }])
+      // 连续快点时直接替换旧波：排队会让后一次点击等前一次播完
+      setWaves([{ key, hits, cx: xPct, cy: yPct }])
       onPoke?.()
       const t = window.setTimeout(() => {
         setWaves((prev) => prev.filter((w) => w.key !== key))
-      }, 1100)
+      }, 300)
       timers.current.push(t)
     },
     [stars, onPoke],
@@ -138,6 +153,45 @@ export function Constellation({ onPoke }: ConstellationProps) {
   return (
     <div className="absolute inset-0 cursor-pointer overflow-hidden" onClick={pulse} aria-hidden>
       {/* 深度渐变遮罩：沿分界线法向，线上透明、朝右下方变实 */}
+      {/* 点击处的圆形光晕：整片区域亮起再消退，不只是点。
+          外层遮罩把文案区挖空，光晕无论多大都不会压到字上 */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          maskImage:
+            'linear-gradient(black 0 0), linear-gradient(black 0 0)',
+          maskSize: `100% 100%, ${String(TEXT_SAFE.x1 - TEXT_SAFE.x0)}% ${String(
+            TEXT_SAFE.y1 - TEXT_SAFE.y0,
+          )}%`,
+          maskPosition: `0 0, ${String(TEXT_SAFE.x0)}% ${String(TEXT_SAFE.y0)}%`,
+          maskComposite: 'exclude',
+          WebkitMaskImage: 'linear-gradient(black 0 0), linear-gradient(black 0 0)',
+          WebkitMaskSize: `100% 100%, ${String(TEXT_SAFE.x1 - TEXT_SAFE.x0)}% ${String(
+            TEXT_SAFE.y1 - TEXT_SAFE.y0,
+          )}%`,
+          WebkitMaskPosition: `0 0, ${String(TEXT_SAFE.x0)}% ${String(TEXT_SAFE.y0)}%`,
+          WebkitMaskComposite: 'xor',
+        }}
+      >
+      {waves.map((wave) => (
+        <span
+          key={wave.key}
+          className="pointer-events-none absolute rounded-full"
+          style={{
+            left: `${String(wave.cx)}%`,
+            top: `${String(wave.cy)}%`,
+            width: `${String(PULSE_RADIUS_PCT * 2)}%`,
+            height: `${String(PULSE_RADIUS_PCT * 2 * 0.75)}%`,
+            marginLeft: `${String(-PULSE_RADIUS_PCT)}%`,
+            marginTop: `${String(-PULSE_RADIUS_PCT * 0.75)}%`,
+            background:
+              'radial-gradient(circle, rgba(20,20,19,0.16) 0%, rgba(20,20,19,0.08) 45%, transparent 72%)',
+            animation: 'constellation-glow 130ms ease-out 1 forwards',
+          }}
+        />
+      ))}
+      </div>
+
       <div
         className="pointer-events-none absolute inset-0"
         style={{
@@ -153,7 +207,14 @@ export function Constellation({ onPoke }: ConstellationProps) {
           const pulsing = wave !== undefined
           // 圆周区域内由近及远依次涨缩：越靠圆心涨得越大，边缘几乎不动
           const push = wave ? Math.max(0, 1 - wave.distance / PULSE_RADIUS_PCT) : 0
-          const scale = 1 + push * push * 2.6
+          // 星光式：被推开一点再弹回。方向由落点指向该点，近处推得多
+          const dirX = wave ? (star.x - wave.cx) / Math.max(wave.distance, 0.001) : 0
+          const dirY = wave ? (star.y - wave.cy) / Math.max(wave.distance, 0.001) : 0
+          const shift = push * push * 5
+          const offsetX = dirX * shift
+          const offsetY = dirY * shift
+          const scale = 1 + push * push * 1.3
+          const brightness = pulsing ? Math.min(1, star.opacity + push * 0.85) : star.opacity
           return (
             <span
               key={star.id}
@@ -165,17 +226,24 @@ export function Constellation({ onPoke }: ConstellationProps) {
                 height: star.r * 2,
                 marginLeft: -star.r,
                 marginTop: -star.r,
-                opacity: star.opacity,
-                // 回位也走过渡：直接移除 transform 会瞬跳回原位
-                transform: `scale(${String(scale)})`,
+                opacity: brightness,
+                // 位移与缩放交给关键帧，transition 只做兜底
+                ['--dx' as string]: `${String(offsetX)}px`,
+                ['--dy' as string]: `${String(offsetY)}px`,
+                ['--sc' as string]: String(scale),
+                transform: pulsing
+                  ? undefined
+                  : `translate(0px, 0px) scale(1)`,
                 transformOrigin: 'center',
-                transition: pulsing
-                  ? 'transform 240ms cubic-bezier(0.16,1,0.3,1)'
-                  : 'transform 520ms cubic-bezier(0.16,1,0.3,1)',
-                // 常驻呼吸只动透明度，尺寸归点击缩放独占，否则两者抢 transform
-                animation: `star-breathe ${String(star.duration)}s ease-in-out ${String(
-                  star.delay,
-                )}s infinite`,
+                transition: 'opacity 90ms ease-out',
+                // 点击时播一次回弹关键帧；否则走常驻呼吸
+                animation: pulsing
+                  ? `star-spring 260ms cubic-bezier(0.22,1.4,0.36,1) ${String(
+                      Math.round(push * 40),
+                    )}ms 1 both`
+                  : `star-breathe ${String(star.duration)}s ease-in-out ${String(
+                      star.delay,
+                    )}s infinite`,
               }}
             />
           )
