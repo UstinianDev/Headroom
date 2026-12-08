@@ -1,30 +1,61 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 /** 按住移动超过这个距离才算拖拽，否则视为点击 */
 export const DRAG_THRESHOLD = 8
 
 export interface DragState {
   deviceId: string
-  x: number
-  y: number
 }
 
 interface DragOptions {
+  /** 拖拽投放 */
   onDrop: (deviceId: string) => void
+  /** 普通点击选中 */
+  onSelect: (deviceId: string) => void
   /** 落点判定：只有落在主界面才算「拖到了那里」 */
   isDropTarget: (x: number, y: number) => boolean
 }
 
 /**
  * 指针按住设备行超过 8px 才算拖拽；松手时若指针落在主界面则选中该设备。
- * 用 Pointer Events 而不是 HTML5 drag，前者能自定义跟随影像且触屏可用。
+ *
+ * 跟手坐标写进 ref + rAF 直接改 transform，不走 setState：
+ * 每次 pointermove 触发整棵列表重渲染，影像会明显滞后于指针。
+ * 只有「开始拖」与「结束拖」两次状态变化进 React。
  */
-export function useDragToDetail({ onDrop, isDropTarget }: DragOptions) {
+export function useDragToDetail({ onDrop, onSelect, isDropTarget }: DragOptions) {
   const [drag, setDrag] = useState<DragState | null>(null)
+  const ghostRef = useRef<HTMLDivElement | null>(null)
   const start = useRef<{ x: number; y: number; id: string } | null>(null)
   const active = useRef(false)
+  const raf = useRef(0)
+  const pending = useRef({ x: 0, y: 0 })
   // 拖拽结束后浏览器仍会补发一次 click；它与「点同一台=取消选中」叠加会互相抵消
   const suppressClick = useRef(false)
+
+  useEffect(() => {
+    return () => {
+      if (raf.current) cancelAnimationFrame(raf.current)
+    }
+  }, [])
+
+  /** 影像挂载后先把位置钉到当前指针，避免左上角闪一下再飞过来 */
+  const pin = useCallback((x: number, y: number) => {
+    pending.current = { x, y }
+    const el = ghostRef.current
+    if (el) {
+      el.style.transform = `translate3d(${String(x + 14)}px, ${String(y)}px, 0) translateY(-50%)`
+    }
+  }, [])
+
+  const flush = useCallback(() => {
+    raf.current = 0
+    const el = ghostRef.current
+    if (!el) return
+    el.style.transform = `translate3d(${String(pending.current.x + 14)}px, ${String(
+      pending.current.y,
+    )}px, 0) translateY(-50%)`
+  }, [])
 
   const onPointerDown = useCallback((e: React.PointerEvent, deviceId: string) => {
     if (e.button !== 0) return
@@ -35,17 +66,28 @@ export function useDragToDetail({ onDrop, isDropTarget }: DragOptions) {
     e.currentTarget.setPointerCapture(e.pointerId)
   }, [])
 
-  const onPointerMove = useCallback((e: React.PointerEvent) => {
-    const s = start.current
-    if (s === null) return
-    const dx = e.clientX - s.x
-    const dy = e.clientY - s.y
-    if (!active.current) {
-      if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
-      active.current = true
-    }
-    setDrag({ deviceId: s.id, x: e.clientX, y: e.clientY })
-  }, [])
+  const onPointerMove = useCallback(
+    (e: React.PointerEvent) => {
+      const s = start.current
+      if (s === null) return
+      const dx = e.clientX - s.x
+      const dy = e.clientY - s.y
+      if (!active.current) {
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+        active.current = true
+        pin(e.clientX, e.clientY)
+        setDrag({ deviceId: s.id })
+        // 影像在下一帧才挂载，届时再钉一次位置
+        requestAnimationFrame(() => {
+          pin(e.clientX, e.clientY)
+        })
+        return
+      }
+      pending.current = { x: e.clientX, y: e.clientY }
+      if (raf.current === 0) raf.current = requestAnimationFrame(flush)
+    },
+    [flush, pin],
+  )
 
   const finish = useCallback(
     (dropped: boolean, x: number, y: number) => {
@@ -53,6 +95,10 @@ export function useDragToDetail({ onDrop, isDropTarget }: DragOptions) {
       const id = start.current?.id ?? null
       start.current = null
       active.current = false
+      if (raf.current) {
+        cancelAnimationFrame(raf.current)
+        raf.current = 0
+      }
       setDrag(null)
       if (!wasDragging || id === null) return
       suppressClick.current = true
@@ -76,7 +122,10 @@ export function useDragToDetail({ onDrop, isDropTarget }: DragOptions) {
     [finish],
   )
 
-  /** 行的点击：拖拽刚结束时这一次点击属于拖拽的尾巴，吞掉 */
+  /**
+   * 行的点击：拖拽刚结束时浏览器补发的这一次属于拖拽的尾巴，吞掉；
+   * 其余情况交给 onSelect 处理选中。
+   */
   const onClick = useCallback(
     (e: React.MouseEvent, deviceId: string) => {
       if (suppressClick.current) {
@@ -85,13 +134,14 @@ export function useDragToDetail({ onDrop, isDropTarget }: DragOptions) {
         e.stopPropagation()
         return
       }
-      onDrop(deviceId)
+      onSelect(deviceId)
     },
-    [onDrop],
+    [onSelect],
   )
 
   return {
     drag,
+    ghostRef,
     handler: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClick },
   }
 }

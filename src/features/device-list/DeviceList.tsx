@@ -25,8 +25,9 @@ interface DeviceListProps {
 
 export function DeviceList({ playEntrance }: DeviceListProps) {
   const { phase, dataset, selectedId, select, errorMessage } = useDevices()
-  const { drag, handler } = useDragToDetail({
+  const { drag, ghostRef, handler } = useDragToDetail({
     onDrop: select,
+    onSelect: select,
     // 桌面端主界面是「设备详情」区域，拖动必须落到它上面才算数
     isDropTarget: (x, y) =>
       isPointInside(document.querySelector('[data-drop-zone]'), x, y),
@@ -140,6 +141,7 @@ export function DeviceList({ playEntrance }: DeviceListProps) {
       <DragGhost
         drag={drag}
         row={drag === null ? undefined : visible.find((r) => r.id === drag.deviceId)}
+        ghostRef={ghostRef}
       />
     </>
   )

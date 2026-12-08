@@ -7,17 +7,19 @@ import { StatusBadge } from '@/components/StatusBadge'
 interface DragGhostProps {
   drag: DragState | null
   row: DeviceRow | undefined
+  /** 跟手位置由 rAF 直接写进 DOM，这里只提供初始位置 */
+  ghostRef: React.RefObject<HTMLDivElement | null>
 }
 
 /** 跟随指针的设备卡。用 portal 挂到 body，避免被列表的滚动容器裁掉 */
-export function DragGhost({ drag, row }: DragGhostProps) {
+export function DragGhost({ drag, row, ghostRef }: DragGhostProps) {
   if (drag === null || !row) return null
 
   return createPortal(
     <div
+      ref={ghostRef}
       aria-hidden
-      className="pointer-events-none fixed z-50 w-[300px] -translate-y-1/2 rounded-lg border border-hairline bg-surface px-3.5 py-2.5 shadow-[0_12px_32px_rgba(20,20,19,0.18)]"
-      style={{ left: drag.x + 14, top: drag.y }}
+      className="pointer-events-none fixed left-0 top-0 z-50 w-[300px] rounded-lg border border-hairline bg-surface px-3.5 py-2.5 shadow-[0_12px_32px_rgba(20,20,19,0.18)]"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[13px] font-medium text-ink">{row.name}</span>

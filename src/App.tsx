@@ -86,12 +86,13 @@ function Workspace() {
 
       {/* 三档结构性塌缩：≥1280 三栏 / 1024–1279 两栏 / <1024 单列 */}
       <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <aside className="flex min-h-0 w-full shrink-0 flex-col border-b border-hairline lg:w-[340px] lg:border-b-0 lg:border-r xl:w-[360px]">
+        <aside className="flex min-h-0 w-full flex-col border-b border-hairline lg:w-[340px] lg:shrink-0 lg:border-b-0 lg:border-r xl:w-[360px]">
           <DeviceList playEntrance={PLAY_ENTRANCE} />
         </aside>
 
         <DetailPane
-          open={(selectedId !== null || formActive) && !dashOpen}
+          open={selectedId !== null || formActive}
+          covered={dashOpen}
           onClose={() => {
             select(null)
           }}
@@ -124,6 +125,8 @@ function Workspace() {
 
 interface DetailPaneProps {
   open: boolean
+  /** 看板浮层打开时（仅 1024–1279 存在这个组合），详情整体让位 */
+  covered: boolean
   onClose: () => void
   children: React.ReactNode
 }
@@ -132,9 +135,8 @@ interface DetailPaneProps {
  * ≥1024 是常驻详情区；以下变成底部抽屉（最高 85dvh），
  * 选中设备时自动上滑，关闭即取消选中。
  */
-function DetailPane({ open, onClose, children }: DetailPaneProps) {
+function DetailPane({ open, covered, onClose, children }: DetailPaneProps) {
   const paneRef = useRef<HTMLElement>(null)
-  const [atTop, setAtTop] = useState(true)
   const isSheet = useIsNarrow()
 
   // 不再锁 body：抽屉本身可滚，背景列表也要保持可滚，
@@ -155,18 +157,19 @@ function DetailPane({ open, onClose, children }: DetailPaneProps) {
       role="region"
       aria-label="设备详情"
       data-drop-zone
-      onScroll={(e) => {
-        setAtTop(e.currentTarget.scrollTop <= 2)
-      }}
-      className={`min-w-0 flex-1 px-5 pb-6 pt-0 lg:flex lg:flex-col lg:overflow-y-auto lg:px-8 lg:py-8 xl:px-10 ${
-        // 窄屏：未选中时不出抽屉；选中时固定在视口底部
-        open
-          ? 'fixed inset-x-0 bottom-0 z-30 max-h-[85dvh] overflow-y-auto rounded-t-xl border-t border-hairline bg-canvas shadow-[0_-8px_24px_rgba(20,20,19,0.12)] lg:static lg:z-auto lg:max-h-none lg:rounded-none lg:border-t-0 lg:bg-transparent lg:shadow-none'
-          : 'hidden lg:block'
+      inert={covered}
+      className={`min-w-0 flex-1 px-5 pb-6 pt-0 lg:overflow-y-auto lg:px-8 lg:py-8 xl:px-10 ${
+        // 看板浮层打开时（1024–1279）详情整体让位，
+        // 否则静态详情会被 fixed 看板盖住一截，看起来「几乎重合」
+        covered
+          ? 'hidden'
+          : open
+            ? 'fixed inset-x-0 bottom-0 z-30 max-h-[62dvh] overflow-y-auto rounded-t-xl border-t border-hairline bg-canvas shadow-[0_-8px_24px_rgba(20,20,19,0.12)] lg:static lg:z-auto lg:max-h-none lg:rounded-none lg:border-t-0 lg:bg-transparent lg:shadow-none'
+            : 'hidden lg:block'
       }`}
     >
       <div className="lg:hidden">
-        <SheetHandle onClose={onClose} atTop={atTop} />
+        <SheetHandle onClose={onClose} />
       </div>
       {/* 底部留出悬浮「看板」按钮的高度，避免遮挡最后一行文案 */}
       <div className="lg:pb-0 pb-16">{children}</div>
@@ -185,7 +188,6 @@ function MobileDashboard({
   onClose: () => void
 }) {
   const { selectedDevice } = useDevices()
-  const [atTop, setAtTop] = useState(true)
 
   return (
     <div className="xl:hidden">
@@ -199,12 +201,8 @@ function MobileDashboard({
       </button>
 
       {open ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 max-h-[70dvh] overflow-y-auto rounded-t-xl bg-dark px-5 pb-16 text-on-dark"
-          onScroll={(e) => {
-            setAtTop(e.currentTarget.scrollTop <= 2)
-          }}
-        >
-          <SheetHandle onClose={onClose} atTop={atTop} onDark />
+        <div className="fixed inset-x-0 bottom-0 z-40 max-h-[70dvh] overflow-y-auto rounded-t-xl bg-dark px-5 pb-16 text-on-dark">
+          <SheetHandle onClose={onClose} onDark />
           <Dashboard />
         </div>
       ) : null}

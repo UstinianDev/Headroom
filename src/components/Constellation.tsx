@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 interface Star {
   id: number
+  /** 百分比坐标：0–100，直接写进 style，区域变化时自动跟随 */
   x: number
   y: number
   r: number
   opacity: number
-  /** 呼吸相位错开，避免整片同时涨缩 */
   delay: number
   duration: number
 }
@@ -20,38 +20,51 @@ function seeded(seed: number): () => number {
   }
 }
 
-const STAR_COUNT = 56
+const STAR_COUNT = 120
+
+/** 分界线 x + y = 1 的法向距离（归一化坐标，正值在线的右下方） */
+export function signedDepth(nx: number, ny: number): number {
+  return (nx + ny - 1) / Math.SQRT2
+}
 
 function buildStars(): Star[] {
   const rand = seeded(20261209)
-  return Array.from({ length: STAR_COUNT }, (_, i) => {
-    const progress = rand()
-    const jitter = (rand() - 0.5) * 0.22
-    const band = Math.min(Math.max(progress + jitter, 0), 1)
-    // 只铺在右侧 58%–98% 的竖向条带里，左侧留给文案
-    const x = 560 + band * 400 + (rand() - 0.5) * 52
-    // 沿左侧→右下的对角走向：越靠右越往下，形成斜带
-    const y = 80 + band * 860 + (rand() - 0.5) * 70
-    return {
-      id: i,
-      x,
-      y,
-      r: 3 + band * 13 + rand() * 4,
-      opacity: 0.04 + band * band * 0.55,
+  const stars: Star[] = []
+  let attempts = 0
+
+  while (stars.length < STAR_COUNT && attempts < STAR_COUNT * 40) {
+    attempts += 1
+    const nx = rand()
+    const ny = rand()
+    const depth = signedDepth(nx, ny)
+    // 只保留分界线右侧；边界留 2% 的模糊地带，避免出现一条硬边
+    if (depth < -0.02) continue
+    const closeness = Math.min(Math.max(depth / 0.7, 0), 1)
+    const weight = closeness ** 1.6
+    stars.push({
+      id: stars.length,
+      x: nx * 100,
+      y: ny * 100,
+      // 点要小：边界 0.8px，最深处也就 4.2px
+      r: 0.9 + weight * 3.6 + rand() * 0.8,
+      // 靠近分界线几乎透明，远离它（朝左下）才实
+      opacity: 0.03 + weight * 0.85,
       delay: rand() * 6,
       duration: 5 + rand() * 5,
-    }
-  }).sort((a, b) => a.opacity - b.opacity)
+    })
+  }
+
+  return stars.sort((a, b) => a.opacity - b.opacity)
 }
 
 interface ConstellationProps {
-  /** 点击某点后它在原地呼吸几次，作为可交互的确认 */
   onPoke?: () => void
 }
 
 /**
- * 空状态环境的对角星带：左上几乎不可见，向右下逐渐清晰。
- * 静态时是纹理，指针经过与点击才有呼吸——不做满屏乱跳的装饰动效。
+ * 空状态环境星点：铺满分界线右侧，越靠近左上→右下对角线越浅，
+ * 左侧几乎不可见。用百分比定位的 div 而不是 SVG ——
+ * SVG 在非等比缩放下会把圆拉成椭圆。
  */
 export function Constellation({ onPoke }: ConstellationProps) {
   const stars = useMemo(() => buildStars(), [])
@@ -79,61 +92,46 @@ export function Constellation({ onPoke }: ConstellationProps) {
   }
 
   return (
-    <svg
-      className="pointer-events-none absolute inset-0 size-full"
-      viewBox="0 0 1000 1000"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden
-    >
-      <defs>
-        <linearGradient id="constellation-mask" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="white" stopOpacity="0" />
-          <stop offset="62%" stopColor="white" stopOpacity="0.55" />
-          <stop offset="100%" stopColor="white" stopOpacity="1" />
-        </linearGradient>
-        <mask id="constellation-fade">
-          <rect x="0" y="0" width="1000" height="1000" fill="url(#constellation-mask)" />
-        </mask>
-      </defs>
-
-      <g mask="url(#constellation-fade)">
-      {stars.map((star) => {
-        const isPoked = poked.has(star.id)
-        return (
-          <g key={star.id}>
-            {/* 呼吸：以自身半径为中心缓慢涨缩，点击时加快加深 */}
-            <circle
-              cx={star.x}
-              cy={star.y}
-              r={isPoked ? star.r * 2.6 : star.r}
-              fill="#141413"
-              opacity={isPoked ? Math.min(star.opacity + 0.35, 0.95) : star.opacity}
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+      {/* 深度渐变遮罩：沿分界线法向，线上透明、右下最实 */}
+      <div
+        className="absolute inset-0"
+        style={{
+          // 分界线是 x+y=1（左上→右下）。沿它的反法向 (1,1) 的反方向，
+          // 也就是朝左下 225°，点才越深：所以渐变从右下角往左上角走。
+          maskImage:
+            'linear-gradient(225deg, transparent 6%, rgba(0,0,0,0.3) 34%, rgba(0,0,0,1) 78%)',
+          WebkitMaskImage:
+            'linear-gradient(225deg, transparent 6%, rgba(0,0,0,0.3) 34%, rgba(0,0,0,1) 78%)',
+        }}
+      >
+        {stars.map((star) => {
+          const isPoked = poked.has(star.id)
+          const size = isPoked ? star.r * 2.4 : star.r
+          return (
+            <span
+              key={star.id}
+              className="pointer-events-auto absolute block cursor-pointer rounded-full bg-ink"
               style={{
-                transition: 'r 420ms cubic-bezier(0.16,1,0.3,1), opacity 420ms ease-out',
+                left: `${String(star.x)}%`,
+                top: `${String(star.y)}%`,
+                width: size * 2,
+                height: size * 2,
+                marginLeft: -size,
+                marginTop: -size,
+                opacity: isPoked ? Math.min(star.opacity + 0.3, 0.9) : star.opacity,
+                transition: 'width 420ms cubic-bezier(0.16,1,0.3,1), height 420ms cubic-bezier(0.16,1,0.3,1), opacity 420ms ease-out',
                 animation: `star-breathe ${String(star.duration)}s ease-in-out ${String(
                   star.delay,
                 )}s infinite`,
-                transformBox: 'fill-box',
-                transformOrigin: 'center',
               }}
-            />
-            {/* 点击热区：不可见的更大圆，保证好点 */}
-            <circle
-              cx={star.x}
-              cy={star.y}
-              r={26}
-              fill="transparent"
-              className="pointer-events-auto cursor-pointer"
               onClick={() => {
                 poke(star.id)
               }}
-            >
-              <title>点一下</title>
-            </circle>
-          </g>
-        )
-      })}
-      </g>
-    </svg>
+            />
+          )
+        })}
+      </div>
+    </div>
   )
 }
