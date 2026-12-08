@@ -11,6 +11,8 @@ interface DeviceRowItemProps {
   enterDelay: number
   /** 正在被拖走的行：半透明，让指针位置成为视觉焦点 */
   dragging: boolean
+  /** 指针按住中：左侧翘起 8px，给出「已经抓住了」的即时反馈 */
+  pressed: boolean
   dragHandler: React.HTMLAttributes<HTMLDivElement> & {
     onClick: (e: React.MouseEvent) => void
   }
@@ -22,6 +24,7 @@ function DeviceRowItemImpl({
   entering,
   enterDelay,
   dragging,
+  pressed,
   dragHandler,
 }: DeviceRowItemProps) {
   return (
@@ -31,12 +34,19 @@ function DeviceRowItemImpl({
       tabIndex={-1}
       data-device-id={row.id}
       {...dragHandler}
-      className={`group relative flex h-16 cursor-pointer touch-pan-y items-center gap-3 border-b border-hairline-soft px-4 transition-[background-color,opacity] duration-120 ${
+      className={`group relative flex h-16 cursor-pointer touch-pan-y items-center gap-3 border-b border-hairline-soft px-4 transition-[background-color,opacity,transform,box-shadow] duration-140 ease-out ${
         selected ? 'bg-surface-card' : 'hover:bg-[#f7f4ee]'
       } ${dragging ? 'opacity-40' : ''} ${
-        entering ? 'animate-[row-enter_260ms_cubic-bezier(0.16,1,0.3,1)_both]' : ''
-      }`}
-      style={entering ? { animationDelay: `${String(enterDelay)}ms` } : undefined}
+        pressed ? 'z-10 shadow-[0_6px_18px_rgba(20,20,19,0.10)]' : ''
+      } ${entering ? 'animate-[row-enter_260ms_cubic-bezier(0.16,1,0.3,1)_both]' : ''}`}
+      style={{
+        ...(entering ? { animationDelay: `${String(enterDelay)}ms` } : {}),
+        // 左侧翘起：支点放在右边，左边才会向上抬。
+        // 按住时不挂入场动画——CSS 动画会覆盖 inline transform，导致翘起失效
+        ...(pressed && !entering
+          ? { transform: 'rotate(-1.6deg)', transformOrigin: 'right center' }
+          : {}),
+      }}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex items-center gap-1.5">

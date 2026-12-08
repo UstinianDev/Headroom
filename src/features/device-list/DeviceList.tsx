@@ -25,7 +25,7 @@ interface DeviceListProps {
 
 export function DeviceList({ playEntrance }: DeviceListProps) {
   const { phase, dataset, selectedId, select, errorMessage } = useDevices()
-  const { drag, ghostRef, handler } = useDragToDetail({
+  const { drag, pressedId, ghostRef, handler } = useDragToDetail({
     onDrop: select,
     onSelect: select,
     // 桌面端主界面是「设备详情」区域，拖动必须落到它上面才算数
@@ -119,6 +119,7 @@ export function DeviceList({ playEntrance }: DeviceListProps) {
                 entering={playEntrance && i < ENTER_ROWS}
                 enterDelay={i * 40}
                 dragging={drag?.deviceId === row.id}
+                pressed={pressedId === row.id}
                 dragHandler={{
                   onPointerDown: (e) => {
                     handler.onPointerDown(e, row.id)

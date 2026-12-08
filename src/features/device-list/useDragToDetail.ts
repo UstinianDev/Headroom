@@ -25,6 +25,8 @@ interface DragOptions {
  */
 export function useDragToDetail({ onDrop, onSelect, isDropTarget }: DragOptions) {
   const [drag, setDrag] = useState<DragState | null>(null)
+  /** 按住中的行：用于「按下即翘起」，与「已进入拖拽」是两个阶段 */
+  const [pressedId, setPressedId] = useState<string | null>(null)
   const ghostRef = useRef<HTMLDivElement | null>(null)
   const start = useRef<{ x: number; y: number; id: string } | null>(null)
   const active = useRef(false)
@@ -61,6 +63,7 @@ export function useDragToDetail({ onDrop, onSelect, isDropTarget }: DragOptions)
     if (e.button !== 0) return
     start.current = { x: e.clientX, y: e.clientY, id: deviceId }
     active.current = false
+    setPressedId(deviceId)
     // 按下即捕获：否则指针一离开行元素就收不到后续 move/up，
     // 拖到主界面时事件根本不会回到这里
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -95,6 +98,7 @@ export function useDragToDetail({ onDrop, onSelect, isDropTarget }: DragOptions)
       const id = start.current?.id ?? null
       start.current = null
       active.current = false
+      setPressedId(null)
       if (raf.current) {
         cancelAnimationFrame(raf.current)
         raf.current = 0
@@ -141,6 +145,7 @@ export function useDragToDetail({ onDrop, onSelect, isDropTarget }: DragOptions)
 
   return {
     drag,
+    pressedId,
     ghostRef,
     handler: { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onClick },
   }

@@ -38,6 +38,9 @@ const PLAY_ENTRANCE = (() => {
   return true
 })()
 
+/** 入场动画播完后必须撤掉：它会一直覆盖 inline transform，导致按住翘起失效 */
+const ENTRANCE_MS = 900
+
 export default function App() {
   return (
     <ToastProvider>
@@ -50,6 +53,17 @@ export default function App() {
 
 function Workspace() {
   const { selectedId, select, resetDemo, dataset } = useDevices()
+  const [entranceDone, setEntranceDone] = useState(!PLAY_ENTRANCE)
+
+  useEffect(() => {
+    if (entranceDone) return
+    const t = window.setTimeout(() => {
+      setEntranceDone(true)
+    }, ENTRANCE_MS)
+    return () => {
+      window.clearTimeout(t)
+    }
+  }, [entranceDone])
   // 新建请求用自增序号表达：详情面板自己判断何时切到表单，不需要共享 mode 状态
   const [createNonce, setCreateNonce] = useState(0)
   /** 窄屏同一时刻只允许一个面板，避免详情与看板叠在一起 */
@@ -87,7 +101,7 @@ function Workspace() {
       {/* 三档结构性塌缩：≥1280 三栏 / 1024–1279 两栏 / <1024 单列 */}
       <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <aside className="flex min-h-0 w-full flex-col border-b border-hairline lg:w-[340px] lg:shrink-0 lg:border-b-0 lg:border-r xl:w-[360px]">
-          <DeviceList playEntrance={PLAY_ENTRANCE} />
+          <DeviceList playEntrance={!entranceDone} />
         </aside>
 
         <DetailPane
@@ -137,6 +151,7 @@ interface DetailPaneProps {
  */
 function DetailPane({ open, covered, onClose, children }: DetailPaneProps) {
   const paneRef = useRef<HTMLElement>(null)
+  const [dragY, setDragY] = useState(0)
   const isSheet = useIsNarrow()
 
   // 不再锁 body：抽屉本身可滚，背景列表也要保持可滚，
@@ -158,7 +173,8 @@ function DetailPane({ open, covered, onClose, children }: DetailPaneProps) {
       aria-label="设备详情"
       data-drop-zone
       inert={covered}
-      className={`min-w-0 flex-1 px-5 pb-6 pt-0 lg:overflow-y-auto lg:px-8 lg:py-8 xl:px-10 ${
+      style={dragY > 0 ? { transform: `translateY(${String(dragY)}px)` } : undefined}
+      className={`min-w-0 flex-1 px-5 pb-6 pt-0 transition-transform duration-160 ease-out lg:overflow-y-auto lg:px-8 lg:py-8 xl:px-10 ${
         // 看板浮层打开时（1024–1279）详情整体让位，
         // 否则静态详情会被 fixed 看板盖住一截，看起来「几乎重合」
         covered
@@ -169,7 +185,12 @@ function DetailPane({ open, covered, onClose, children }: DetailPaneProps) {
       }`}
     >
       <div className="lg:hidden">
-        <SheetHandle onClose={onClose} />
+        <SheetHandle
+          onClose={onClose}
+          onDragOffset={(v) => {
+            setDragY(v)
+          }}
+        />
       </div>
       {/* 底部留出悬浮「看板」按钮的高度，避免遮挡最后一行文案 */}
       <div className="lg:pb-0 pb-16">{children}</div>
@@ -188,6 +209,7 @@ function MobileDashboard({
   onClose: () => void
 }) {
   const { selectedDevice } = useDevices()
+  const [dragY, setDragY] = useState(0)
 
   return (
     <div className="xl:hidden">
@@ -201,8 +223,17 @@ function MobileDashboard({
       </button>
 
       {open ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 max-h-[70dvh] overflow-y-auto rounded-t-xl bg-dark px-5 pb-16 text-on-dark">
-          <SheetHandle onClose={onClose} onDark />
+        <div
+          className="fixed inset-x-0 bottom-0 z-40 max-h-[70dvh] overflow-y-auto rounded-t-xl bg-dark px-5 pb-16 text-on-dark transition-transform duration-160 ease-out"
+          style={dragY > 0 ? { transform: `translateY(${String(dragY)}px)` } : undefined}
+        >
+          <SheetHandle
+            onClose={onClose}
+            onDark
+            onDragOffset={(v) => {
+              setDragY(v)
+            }}
+          />
           <Dashboard />
         </div>
       ) : null}
