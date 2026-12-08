@@ -117,12 +117,12 @@
   0% {
     transform: translate(0px, 0px) scale(1);
   }
-  38% {
+  30% {
     transform: translate(var(--dx), var(--dy)) scale(var(--sc));
   }
-  62% {
-    transform: translate(calc(var(--dx) * 0.35), calc(var(--dy) * 0.35))
-      scale(calc(1 + (var(--sc) - 1) * 0.55));
+  58% {
+    transform: translate(calc(var(--dx) * 0.3), calc(var(--dy) * 0.3))
+      scale(calc(1 + (var(--sc) - 1) * 0.45));
   }
   100% {
     transform: translate(0px, 0px) scale(1);
