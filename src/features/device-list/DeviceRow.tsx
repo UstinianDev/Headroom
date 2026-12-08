@@ -41,10 +41,10 @@ function DeviceRowItemImpl({
       } ${entering ? 'animate-[row-enter_260ms_cubic-bezier(0.16,1,0.3,1)_both]' : ''}`}
       style={{
         ...(entering ? { animationDelay: `${String(enterDelay)}ms` } : {}),
-        // 左侧翘起：支点放在右边，左边才会向上抬。
+        // 左侧翘起：支点在右，顺时针（正角度）抬左端。
         // 按住时不挂入场动画——CSS 动画会覆盖 inline transform，导致翘起失效
         ...(pressed && !entering
-          ? { transform: 'rotate(-1.6deg)', transformOrigin: 'right center' }
+          ? { transform: 'rotate(1.6deg)', transformOrigin: 'right center' }
           : {}),
       }}
     >
