@@ -9,6 +9,7 @@ export default tseslint.config(
       'node_modules',
       '.claude',
       '.tmp_img',
+      '.tc',
       'eslint.config.js',
       'scripts/**/*.mjs',
       '*.config.ts',

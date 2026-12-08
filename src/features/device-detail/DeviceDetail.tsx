@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import type { Device, DeviceStatus } from '@/data/types'
 import { useDevices } from '@/store/deviceStore'
 import { deriveViewState } from '@/store/selectors'
@@ -9,6 +8,7 @@ import { EmptyState } from '@/components/EmptyState'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useToast } from '@/components/Toast'
 import { STATUS_LABEL } from '@/data/types'
+import { greeting } from '@/lib/greeting'
 import { DeviceForm, type DeviceDraft } from './DeviceForm'
 import { DeviceOverview } from './DeviceOverview'
 import { shouldLeaveCreate, shouldLeaveEdit } from './editGuard'
@@ -17,9 +17,11 @@ interface DeviceDetailProps {
   /** 外部新建请求的序号，变化即切到新建表单 */
   createNonce: number
   onCreate: () => void
+  /** 表单处于新建/编辑态时上报，供外层决定窄屏面板是否可见 */
+  onFormActiveChange: (active: boolean) => void
 }
 
-export function DeviceDetail({ createNonce, onCreate }: DeviceDetailProps) {
+export function DeviceDetail({ createNonce, onCreate, onFormActiveChange }: DeviceDetailProps) {
   const {
     phase,
     selectedDevice,
@@ -54,6 +56,10 @@ export function DeviceDetail({ createNonce, onCreate }: DeviceDetailProps) {
     setMode('view')
     setEditingId(null)
   }
+
+  useEffect(() => {
+    onFormActiveChange(mode === 'create' || mode === 'edit')
+  }, [mode, onFormActiveChange])
 
   // 新建表单期间选中了某台设备 → 让位给它，关闭新建表单。
   // 关闭时把 seenNonce 清到一个「未来不会自动匹配」的值没有意义，
@@ -96,8 +102,7 @@ export function DeviceDetail({ createNonce, onCreate }: DeviceDetailProps) {
     if (ok) toast.success(`状态已改为${STATUS_LABEL[status]}`)
   }
 
-  if (phase === 'loading') return <DetailSkeleton />
-
+  // 新建表单不依赖选中设备，必须自己确保面板可见（窄屏面板默认随 selectedId 开关）
   if (mode === 'create') {
     return (
       <FormPanel
@@ -120,7 +125,10 @@ export function DeviceDetail({ createNonce, onCreate }: DeviceDetailProps) {
     )
   }
 
-  if (device === null) return <EmptyDetail />
+  if (phase === 'loading') return <DetailSkeleton />
+
+  // 空状态要撑满主界面，星带才有铺开的空间
+  if (device === null) return <div className="flex min-h-0 flex-1 flex-col lg:h-full"><EmptyDetail /></div>
 
   if (mode === 'edit') {
     return (
@@ -220,11 +228,12 @@ function DetailSkeleton() {
 }
 
 function EmptyDetail() {
+  const hour = new Date().getHours()
   return (
     <EmptyState
-      title="挑一台设备看看"
+      constellation
+      title={greeting(hour)}
       description="左边列表点任意一行，这里会显示它的全部信息、借用记录，还有可以做的事。"
-      icon={<ArrowRight className="size-6" />}
     />
   )
 }

@@ -13,6 +13,8 @@ import { EmptyState } from '@/components/EmptyState'
 import { useNow } from '@/lib/clock'
 import { DeviceFilters } from './DeviceFilters'
 import { DeviceRowItem } from './DeviceRow'
+import { isPointInside, useDragToDetail } from './useDragToDetail'
+import { DragGhost } from './DragGhost'
 
 /** 首屏落位参与的行数上限：再多就不像一次动作，像一次加载 */
 const ENTER_ROWS = 8
@@ -23,6 +25,12 @@ interface DeviceListProps {
 
 export function DeviceList({ playEntrance }: DeviceListProps) {
   const { phase, dataset, selectedId, select, errorMessage } = useDevices()
+  const { drag, handler } = useDragToDetail({
+    onDrop: select,
+    // 桌面端主界面是「设备详情」区域，拖动必须落到它上面才算数
+    isDropTarget: (x, y) =>
+      isPointInside(document.querySelector('[data-drop-zone]'), x, y),
+  })
   const [filter, setFilter] = useState<FilterState>(EMPTY_FILTER)
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -101,14 +109,26 @@ export function DeviceList({ playEntrance }: DeviceListProps) {
             }}
           />
         ) : (
+          visible.length > 0 &&
           visible.map((row, i) => (
             <div key={row.id} id={`row-${row.id}`}>
               <DeviceRowItem
                 row={row}
                 selected={row.id === selectedId}
-                onSelect={select}
                 entering={playEntrance && i < ENTER_ROWS}
                 enterDelay={i * 40}
+                dragging={drag?.deviceId === row.id}
+                dragHandler={{
+                  onPointerDown: (e) => {
+                    handler.onPointerDown(e, row.id)
+                  },
+                  onPointerMove: handler.onPointerMove,
+                  onPointerUp: handler.onPointerUp,
+                  onPointerCancel: handler.onPointerCancel,
+                  onClick: (e) => {
+                    handler.onClick(e, row.id)
+                  },
+                }}
               />
             </div>
           ))
@@ -116,6 +136,11 @@ export function DeviceList({ playEntrance }: DeviceListProps) {
       </div>
 
       <OverdueHint rows={visible} />
+
+      <DragGhost
+        drag={drag}
+        row={drag === null ? undefined : visible.find((r) => r.id === drag.deviceId)}
+      />
     </>
   )
 }

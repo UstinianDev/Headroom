@@ -99,6 +99,16 @@
   }
 }
 
+@keyframes star-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.45);
+  }
+}
+
 @keyframes row-enter {
   from {
     opacity: 0;

@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react'
 import { DevicesProvider, useDevices } from '@/store/deviceStore'
 import { ToastProvider } from '@/components/Toast'
 import { Button } from '@/components/Button'
+import { SheetHandle } from '@/components/SheetHandle'
 import { DeviceList } from '@/features/device-list/DeviceList'
 import { DeviceDetail } from '@/features/device-detail/DeviceDetail'
 import { Dashboard } from '@/features/dashboard/Dashboard'
@@ -51,6 +52,10 @@ function Workspace() {
   const { selectedId, select, resetDemo, dataset } = useDevices()
   // 新建请求用自增序号表达：详情面板自己判断何时切到表单，不需要共享 mode 状态
   const [createNonce, setCreateNonce] = useState(0)
+  /** 窄屏同一时刻只允许一个面板，避免详情与看板叠在一起 */
+  const [dashOpen, setDashOpen] = useState(false)
+  /** 新建/编辑表单也需要面板可见，但它们不依赖 selectedId */
+  const [formActive, setFormActive] = useState(false)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -70,7 +75,7 @@ function Workspace() {
   }, [select])
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex h-dvh flex-col overflow-hidden">
       <TopBar
         onReset={() => {
           void resetDemo()
@@ -80,18 +85,22 @@ function Workspace() {
       />
 
       {/* 三档结构性塌缩：≥1280 三栏 / 1024–1279 两栏 / <1024 单列 */}
-      <main className="flex min-h-0 flex-1 flex-col lg:h-[calc(100dvh-4rem)] lg:flex-row">
+      <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <aside className="flex min-h-0 w-full shrink-0 flex-col border-b border-hairline lg:w-[340px] lg:border-b-0 lg:border-r xl:w-[360px]">
           <DeviceList playEntrance={PLAY_ENTRANCE} />
         </aside>
 
         <DetailPane
-          open={selectedId !== null}
+          open={(selectedId !== null || formActive) && !dashOpen}
           onClose={() => {
             select(null)
           }}
         >
-          <DeviceDetail createNonce={createNonce} onCreate={requestCreate} />
+          <DeviceDetail
+            createNonce={createNonce}
+            onCreate={requestCreate}
+            onFormActiveChange={setFormActive}
+          />
         </DetailPane>
 
         {/* 1280 以下折叠为底部抽屉，不硬塞第三栏 */}
@@ -99,7 +108,15 @@ function Workspace() {
           <Dashboard />
         </aside>
 
-        <MobileDashboard />
+        <MobileDashboard
+          open={dashOpen}
+          onToggle={() => {
+            setDashOpen((v) => !v)
+          }}
+          onClose={() => {
+            setDashOpen(false)
+          }}
+        />
       </main>
     </div>
   )
@@ -117,18 +134,16 @@ interface DetailPaneProps {
  */
 function DetailPane({ open, onClose, children }: DetailPaneProps) {
   const paneRef = useRef<HTMLElement>(null)
+  const [atTop, setAtTop] = useState(true)
   const isSheet = useIsNarrow()
 
-  // 窄屏抽屉打开时：锁定背景滚动，打开后把焦点移进抽屉，关闭时归还
+  // 不再锁 body：抽屉本身可滚，背景列表也要保持可滚，
+  // 「详情出现后页面滚不动」就是这么来的。焦点仍然移交到抽屉里。
   useEffect(() => {
     if (!isSheet || !open) return
     const previous = document.activeElement
-    const body = document.body
-    const prevOverflow = body.style.overflow
-    body.style.overflow = 'hidden'
     paneRef.current?.focus()
     return () => {
-      body.style.overflow = prevOverflow
       if (previous instanceof HTMLElement) previous.focus()
     }
   }, [isSheet, open])
@@ -139,22 +154,19 @@ function DetailPane({ open, onClose, children }: DetailPaneProps) {
       tabIndex={-1}
       role="region"
       aria-label="设备详情"
-      className={`min-w-0 flex-1 px-5 py-6 lg:overflow-y-auto lg:px-8 lg:py-8 xl:px-10 ${
+      data-drop-zone
+      onScroll={(e) => {
+        setAtTop(e.currentTarget.scrollTop <= 2)
+      }}
+      className={`min-w-0 flex-1 px-5 pb-6 pt-0 lg:flex lg:flex-col lg:overflow-y-auto lg:px-8 lg:py-8 xl:px-10 ${
         // 窄屏：未选中时不出抽屉；选中时固定在视口底部
         open
           ? 'fixed inset-x-0 bottom-0 z-30 max-h-[85dvh] overflow-y-auto rounded-t-xl border-t border-hairline bg-canvas shadow-[0_-8px_24px_rgba(20,20,19,0.12)] lg:static lg:z-auto lg:max-h-none lg:rounded-none lg:border-t-0 lg:bg-transparent lg:shadow-none'
           : 'hidden lg:block'
       }`}
     >
-      <div className="mb-3 flex items-center justify-between lg:hidden">
-        <span className="text-[12px] font-medium text-muted">设备详情</span>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-md px-2 py-1 text-[12px] text-muted transition-colors duration-120 hover:bg-surface-card hover:text-ink"
-        >
-          关闭
-        </button>
+      <div className="lg:hidden">
+        <SheetHandle onClose={onClose} atTop={atTop} />
       </div>
       {/* 底部留出悬浮「看板」按钮的高度，避免遮挡最后一行文案 */}
       <div className="lg:pb-0 pb-16">{children}</div>
@@ -162,18 +174,24 @@ function DetailPane({ open, onClose, children }: DetailPaneProps) {
   )
 }
 
-/** 窄屏下的看板：常驻底部抽屉开关，展开后覆盖上滑 */
-function MobileDashboard() {
-  const [open, setOpen] = useState(false)
+/** 窄屏下的看板：常驻底部按钮，展开后覆盖上滑；与详情互斥 */
+function MobileDashboard({
+  open,
+  onToggle,
+  onClose,
+}: {
+  open: boolean
+  onToggle: () => void
+  onClose: () => void
+}) {
   const { selectedDevice } = useDevices()
+  const [atTop, setAtTop] = useState(true)
 
   return (
     <div className="xl:hidden">
       <button
         type="button"
-        onClick={() => {
-          setOpen((v) => !v)
-        }}
+        onClick={onToggle}
         aria-expanded={open}
         className="fixed bottom-4 left-1/2 z-40 -translate-x-1/2 rounded-full bg-dark px-5 py-2.5 text-[12px] font-medium text-on-dark shadow-[0_8px_24px_rgba(20,20,19,0.18)] transition-transform duration-120 active:scale-[0.98]"
       >
@@ -181,7 +199,12 @@ function MobileDashboard() {
       </button>
 
       {open ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 max-h-[70dvh] overflow-y-auto rounded-t-xl bg-dark px-5 pb-16 pt-5">
+        <div className="fixed inset-x-0 bottom-0 z-40 max-h-[70dvh] overflow-y-auto rounded-t-xl bg-dark px-5 pb-16 text-on-dark"
+          onScroll={(e) => {
+            setAtTop(e.currentTarget.scrollTop <= 2)
+          }}
+        >
+          <SheetHandle onClose={onClose} atTop={atTop} onDark />
           <Dashboard />
         </div>
       ) : null}

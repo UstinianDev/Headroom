@@ -4,6 +4,7 @@ import type { BorrowRecord, Device, DeviceDataset } from '@/data/types'
 import { buildSeed } from '@/data/seed'
 import { clearDataset, repository } from './repository'
 import { loadDataset } from './repository'
+import { nextSelection } from './selection'
 
 export type LoadPhase = 'loading' | 'ready' | 'error'
 
@@ -45,10 +46,11 @@ function reducer(state: State, action: Action): State {
   }
   if (action.type === 'error:clear') return { ...state, errorMessage: null }
   if (action.type === 'select') {
-    if (state.selectedId === action.id) return state
+    // 切换语义：再点同一台即取消选中
+    const target = nextSelection(state.selectedId, action.id)
     // 选中不存在的设备时回落到空选，详情面板不展示幽灵数据
-    const exists = action.id === null || state.dataset.devices.some((d) => d.id === action.id)
-    return { ...state, selectedId: exists ? action.id : null }
+    const exists = target === null || state.dataset.devices.some((d) => d.id === target)
+    return { ...state, selectedId: exists ? target : null }
   }
   return reduceMutate(state, action)
 }

@@ -6,18 +6,23 @@ import { StatusBadge } from '@/components/StatusBadge'
 interface DeviceRowItemProps {
   row: Row
   selected: boolean
-  onSelect: (id: string) => void
   /** 唯一授权时刻：首屏逐行落位。其余场景为 false */
   entering: boolean
   enterDelay: number
+  /** 正在被拖走的行：半透明，让指针位置成为视觉焦点 */
+  dragging: boolean
+  dragHandler: React.HTMLAttributes<HTMLDivElement> & {
+    onClick: (e: React.MouseEvent) => void
+  }
 }
 
 function DeviceRowItemImpl({
   row,
   selected,
-  onSelect,
   entering,
   enterDelay,
+  dragging,
+  dragHandler,
 }: DeviceRowItemProps) {
   return (
     <div
@@ -25,12 +30,12 @@ function DeviceRowItemImpl({
       aria-selected={selected}
       tabIndex={-1}
       data-device-id={row.id}
-      onClick={() => {
-        onSelect(row.id)
-      }}
-      className={`group relative flex h-16 cursor-pointer items-center gap-3 border-b border-hairline-soft px-4 transition-colors duration-120 ${
+      {...dragHandler}
+      className={`group relative flex h-16 cursor-pointer touch-pan-y items-center gap-3 border-b border-hairline-soft px-4 transition-[background-color,opacity] duration-120 ${
         selected ? 'bg-surface-card' : 'hover:bg-[#f7f4ee]'
-      } ${entering ? 'animate-[row-enter_260ms_cubic-bezier(0.16,1,0.3,1)_both]' : ''}`}
+      } ${dragging ? 'opacity-40' : ''} ${
+        entering ? 'animate-[row-enter_260ms_cubic-bezier(0.16,1,0.3,1)_both]' : ''
+      }`}
       style={entering ? { animationDelay: `${String(enterDelay)}ms` } : undefined}
     >
       <div className="flex min-w-0 flex-1 flex-col gap-1">
