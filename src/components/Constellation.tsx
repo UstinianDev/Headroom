@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 interface Star {
   id: number
   /** 百分比坐标：0–100，直接写进 style，区域变化时自动跟随 */
   x: number
   y: number
+  /** 统一半径，所有点一样大 */
   r: number
   opacity: number
   delay: number
@@ -20,41 +21,61 @@ function seeded(seed: number): () => number {
   }
 }
 
-const STAR_COUNT = 120
-
-/** 分界线 x + y = 1 的法向距离（归一化坐标，正值在线的右下方） */
+/**
+ * 深度：右上角最深，朝左下角依次变浅。
+ * 归一化坐标右上角 (1,0)、左下角 (0,1)，取 (nx - ny + 1) / √2：
+ * 右上为 √2，左下为 0。
+ */
 export function signedDepth(nx: number, ny: number): number {
-  return (nx + ny - 1) / Math.SQRT2
+  return (nx - ny + 1) / Math.SQRT2
 }
+
+/** 等距网格：横向纵向间距一致，格点位置严格规则。密度偏高 */
+const GRID_COLS = 34
+const GRID_ROWS = 22
+const UNIFORM_RADIUS = 1.7
+const PULSE_RADIUS_PCT = 30
 
 function buildStars(): Star[] {
   const rand = seeded(20261209)
   const stars: Star[] = []
-  let attempts = 0
 
-  while (stars.length < STAR_COUNT && attempts < STAR_COUNT * 40) {
-    attempts += 1
-    const nx = rand()
-    const ny = rand()
-    const depth = signedDepth(nx, ny)
-    // 只保留分界线右侧；边界留 2% 的模糊地带，避免出现一条硬边
-    if (depth < -0.02) continue
-    const closeness = Math.min(Math.max(depth / 0.7, 0), 1)
-    const weight = closeness ** 1.6
-    stars.push({
-      id: stars.length,
-      x: nx * 100,
-      y: ny * 100,
-      // 点要小：边界 0.8px，最深处也就 4.2px
-      r: 0.9 + weight * 3.6 + rand() * 0.8,
-      // 靠近分界线几乎透明，远离它（朝左下）才实
-      opacity: 0.03 + weight * 0.85,
-      delay: rand() * 6,
-      duration: 5 + rand() * 5,
-    })
+  for (let row = 0; row < GRID_ROWS; row += 1) {
+    for (let col = 0; col < GRID_COLS; col += 1) {
+      // 严格等距：格心位置不带随机偏移，间距处处一致
+      const nx = (col + 0.5) / GRID_COLS
+      const ny = (row + 0.5) / GRID_ROWS
+      const depth = signedDepth(nx, ny)
+      // 左下角留出不可见区：深度低于 0.45 的点直接不生成
+      if (depth < 0.45) continue
+      const closeness = Math.min(Math.max((depth - 0.45) / 0.95, 0), 1)
+      stars.push({
+        id: stars.length,
+        x: nx * 100,
+        y: ny * 100,
+        r: UNIFORM_RADIUS,
+        // 渐变只压透明度：线附近几乎不可见，越往右下越实
+        opacity: 0.06 + closeness ** 1.1 * 0.78,
+        delay: rand() * 7,
+        duration: 6 + rand() * 6,
+      })
+    }
   }
 
-  return stars.sort((a, b) => a.opacity - b.opacity)
+  return stars
+}
+
+/** 落点半径内的点，按距离排序——脉冲从点击处向外扩散 */
+export function starsNear(
+  stars: readonly Pick<Star, 'id' | 'x' | 'y'>[],
+  xPct: number,
+  yPct: number,
+  radiusPct: number,
+): { id: number; distance: number }[] {
+  return stars
+    .map((s) => ({ id: s.id, distance: Math.hypot(s.x - xPct, s.y - yPct) }))
+    .filter((s) => s.distance <= radiusPct)
+    .sort((a, b) => a.distance - b.distance)
 }
 
 interface ConstellationProps {
@@ -62,14 +83,16 @@ interface ConstellationProps {
 }
 
 /**
- * 空状态环境星点：铺满分界线右侧，越靠近左上→右下对角线越浅，
- * 左侧几乎不可见。用百分比定位的 div 而不是 SVG ——
- * SVG 在非等比缩放下会把圆拉成椭圆。
+ * 空状态环境星点：抖动网格铺满分界线右侧，所有点等大，
+ * 渐变压的是透明度而不是尺寸。点击任意位置，落点周围的点依次涨缩。
  */
 export function Constellation({ onPoke }: ConstellationProps) {
   const stars = useMemo(() => buildStars(), [])
-  const [poked, setPoked] = useState<Set<number>>(new Set())
+  const [waves, setWaves] = useState<
+    { key: number; hits: { id: number; distance: number }[]; cx: number; cy: number }[]
+  >([])
   const timers = useRef<number[]>([])
+  const waveSeq = useRef(0)
 
   useEffect(() => {
     const list = timers.current
@@ -78,55 +101,81 @@ export function Constellation({ onPoke }: ConstellationProps) {
     }
   }, [])
 
-  const poke = (id: number) => {
-    setPoked((prev) => new Set(prev).add(id))
-    onPoke?.()
-    const t = window.setTimeout(() => {
-      setPoked((prev) => {
-        const next = new Set(prev)
-        next.delete(id)
-        return next
-      })
-    }, 2400)
-    timers.current.push(t)
-  }
+  const pulse = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      const rect = e.currentTarget.getBoundingClientRect()
+      if (rect.width === 0 || rect.height === 0) return
+      const xPct = ((e.clientX - rect.left) / rect.width) * 100
+      const yPct = ((e.clientY - rect.top) / rect.height) * 100
+      const hits = starsNear(stars, xPct, yPct, PULSE_RADIUS_PCT)
+      if (hits.length === 0) return
+
+      waveSeq.current += 1
+      const key = waveSeq.current
+      setWaves((prev) => [...prev, { key, hits, cx: xPct, cy: yPct }])
+      onPoke?.()
+      const t = window.setTimeout(() => {
+        setWaves((prev) => prev.filter((w) => w.key !== key))
+      }, 1100)
+      timers.current.push(t)
+    },
+    [stars, onPoke],
+  )
+
+  // 点 → 最近一次脉冲的落点与距离，用于局部推挤
+  const waveById = useMemo(() => {
+    const map = new Map<number, { cx: number; cy: number; distance: number }>()
+    for (const wave of waves) {
+      for (const hit of wave.hits) {
+        if (!map.has(hit.id)) {
+          map.set(hit.id, { cx: wave.cx, cy: wave.cy, distance: hit.distance })
+        }
+      }
+    }
+    return map
+  }, [waves])
 
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      {/* 深度渐变遮罩：沿分界线法向，线上透明、右下最实 */}
+    <div className="absolute inset-0 cursor-pointer overflow-hidden" onClick={pulse} aria-hidden>
+      {/* 深度渐变遮罩：沿分界线法向，线上透明、朝右下方变实 */}
       <div
-        className="absolute inset-0"
+        className="pointer-events-none absolute inset-0"
         style={{
-          // 分界线是 x+y=1（左上→右下）。沿它的反法向 (1,1) 的反方向，
-          // 也就是朝左下 225°，点才越深：所以渐变从右下角往左上角走。
+          // 左下角透明 → 右上角实：45deg 从左下指向右上
           maskImage:
-            'linear-gradient(225deg, transparent 6%, rgba(0,0,0,0.3) 34%, rgba(0,0,0,1) 78%)',
+            'linear-gradient(45deg, transparent 4%, rgba(0,0,0,0.35) 42%, rgba(0,0,0,1) 82%)',
           WebkitMaskImage:
-            'linear-gradient(225deg, transparent 6%, rgba(0,0,0,0.3) 34%, rgba(0,0,0,1) 78%)',
+            'linear-gradient(45deg, transparent 4%, rgba(0,0,0,0.35) 42%, rgba(0,0,0,1) 82%)',
         }}
       >
         {stars.map((star) => {
-          const isPoked = poked.has(star.id)
-          const size = isPoked ? star.r * 2.4 : star.r
+          const wave = waveById.get(star.id)
+          const pulsing = wave !== undefined
+          // 圆周区域内由近及远依次涨缩：越靠圆心涨得越大，边缘几乎不动
+          const push = wave ? Math.max(0, 1 - wave.distance / PULSE_RADIUS_PCT) : 0
+          const scale = 1 + push * push * 2.6
           return (
             <span
               key={star.id}
-              className="pointer-events-auto absolute block cursor-pointer rounded-full bg-ink"
+              className="absolute block rounded-full bg-ink"
               style={{
                 left: `${String(star.x)}%`,
                 top: `${String(star.y)}%`,
-                width: size * 2,
-                height: size * 2,
-                marginLeft: -size,
-                marginTop: -size,
-                opacity: isPoked ? Math.min(star.opacity + 0.3, 0.9) : star.opacity,
-                transition: 'width 420ms cubic-bezier(0.16,1,0.3,1), height 420ms cubic-bezier(0.16,1,0.3,1), opacity 420ms ease-out',
+                width: star.r * 2,
+                height: star.r * 2,
+                marginLeft: -star.r,
+                marginTop: -star.r,
+                opacity: star.opacity,
+                // 回位也走过渡：直接移除 transform 会瞬跳回原位
+                transform: `scale(${String(scale)})`,
+                transformOrigin: 'center',
+                transition: pulsing
+                  ? 'transform 240ms cubic-bezier(0.16,1,0.3,1)'
+                  : 'transform 520ms cubic-bezier(0.16,1,0.3,1)',
+                // 常驻呼吸只动透明度，尺寸归点击缩放独占，否则两者抢 transform
                 animation: `star-breathe ${String(star.duration)}s ease-in-out ${String(
                   star.delay,
                 )}s infinite`,
-              }}
-              onClick={() => {
-                poke(star.id)
               }}
             />
           )
